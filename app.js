@@ -1,22 +1,189 @@
-const firebaseConfig={apiKey:"AIzaSyBQo16vaPP-Ep9ny8mtk3Gcr63qm0xR-8o",authDomain:"prakruthi-business-manager.firebaseapp.com",projectId:"prakruthi-business-manager",storageBucket:"prakruthi-business-manager.firebasestorage.app",messagingSenderId:"122492931488",appId:"1:122492931488:web:9ff1c942413d624a4368c5",measurementId:"G-9CK2TDZSJD"};
-firebase.initializeApp(firebaseConfig);const auth=firebase.auth(),db=firebase.firestore(),company="prakruthi";
-const defs={
-customers:{title:"Customers",hint:"Customer contact records",fields:[["name","Customer name","text",1],["phone","Phone","tel",1],["email","Email","email"],["address","Address","textarea"],["service","Interested service","text"],["notes","Notes","textarea"]]},
-followups:{title:"Follow-ups",hint:"Next actions and reminders",fields:[["customerName","Customer name","text",1],["phone","Phone","tel"],["dueDate","Follow-up date","date",1],["status","Status","select",1,["Pending","Completed"]],["notes","Notes","textarea"]]},
-projects:{title:"Projects",hint:"Track project work",fields:[["name","Project name","text",1],["customerName","Customer name","text",1],["siteAddress","Site address","textarea"],["startDate","Start date","date"],["status","Status","select",1,["Enquiry","Planning","In progress","Completed","On hold"]],["value","Project value (INR)","number"]]},
-quotations:{title:"Quotations",hint:"Quotation register",fields:[["quotationNo","Quotation number","text",1],["customerName","Customer name","text",1],["date","Date","date",1],["amount","Amount (INR)","number",1],["status","Status","select",1,["Draft","Sent","Approved","Rejected"]],["notes","Notes","textarea"]]},
-payments:{title:"Payments",hint:"Record received payments",fields:[["customerName","Customer name","text",1],["projectName","Project name","text"],["amount","Amount received (INR)","number",1],["date","Payment date","date",1],["method","Method","select",0,["UPI","Bank transfer","Cash","Cheque","Other"]],["reference","Transaction reference","text"]]}};
-let tab="customers",user=null,rows=[];
-const el=id=>document.getElementById(id),coll=()=>db.collection(tab);
-function err(e){return e.code==="auth/invalid-credential"?"Email or password is incorrect.":e.code==="auth/too-many-requests"?"Too many attempts. Try later.":e.code==="permission-denied"?"Firestore rules blocked this action. Follow SETUP.txt.":e.message}
-auth.onAuthStateChanged(async u=>{user=u;el("login").hidden=!!u;el("dashboard").hidden=!u;el("userbar").hidden=!u;if(!u)return;el("useremail").textContent=u.email;try{await db.collection("users").doc(u.uid).set({name:"Rajesh",email:u.email,companyId:company,role:"admin",active:true},{merge:true})}catch(e){console.log(e.message)}load()});
-el("loginform").onsubmit=async e=>{e.preventDefault();el("loginmsg").textContent="Signing in…";try{await auth.signInWithEmailAndPassword(el("email").value.trim(),el("password").value)}catch(x){el("loginmsg").textContent=err(x)}};
-el("logout").onclick=()=>auth.signOut();
-document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("active",x===b));el("recordform").hidden=true;load()});
-function header(){el("title").textContent=defs[tab].title;el("hint").textContent=defs[tab].hint}
-el("add").onclick=()=>form();el("cancel").onclick=()=>el("recordform").hidden=true;
-function form(r){r=r||{};el("fields").innerHTML=defs[tab].fields.map(([k,l,t,req,opts])=>{let v=r[k]??"",c=t==="textarea"?`<textarea id="f_${k}">${v}</textarea>`:t==="select"?`<select id="f_${k}"><option value="">Choose…</option>${opts.map(o=>`<option ${v===o?"selected":""}>${o}</option>`).join("")}</select>`:`<input id="f_${k}" type="${t}" value="${String(v).replace(/"/g,"&quot;")}" ${req?"required":""}>`;return `<label>${l}${c}</label>`}).join("");el("recordform").dataset.id=r.id||"";el("recordform").hidden=false;el("formmsg").textContent=""}
-el("recordform").onsubmit=async e=>{e.preventDefault();let d={companyId:company,updatedAt:firebase.firestore.FieldValue.serverTimestamp()};defs[tab].fields.forEach(([k,,t])=>{let v=el("f_"+k).value.trim();d[k]=t==="number"?(v?Number(v):0):v});try{let id=el("recordform").dataset.id;if(id)await coll().doc(id).update(d);else{d.createdAt=firebase.firestore.FieldValue.serverTimestamp();await coll().add(d)}el("recordform").hidden=true;load()}catch(x){el("formmsg").textContent=err(x)}};
-async function load(){if(!user)return;header();el("records").textContent="Loading…";try{let s=await coll().where("companyId","==",company).limit(100).get();rows=s.docs.map(x=>({id:x.id,...x.data()}));render();for(let [k,id] of [["customers","ncustomers"],["followups","nfollowups"],["projects","nprojects"],["payments","npayments"]]){try{el(id).textContent=(await db.collection(k).where("companyId","==",company).get()).size}catch(e){}}}catch(x){el("records").textContent=err(x)}}
-function render(){if(!rows.length){el("records").innerHTML='<div class="empty">No records yet. Click + Add new to create your first record.</div>';return}let f=defs[tab].fields;el("records").innerHTML=rows.map(r=>`<div class="item"><div><b>${r[f[0][0]]||"Untitled"}</b><small>${r[f[1][0]]||""} ${r.status?"· "+r.status:""} ${r.amount!==undefined?"· ₹"+r.amount:""}</small></div><div><button data-edit="${r.id}">Edit</button> <button data-del="${r.id}">Delete</button></div></div>`).join("");el("records").querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>form(rows.find(r=>r.id===b.dataset.edit)));el("records").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("Delete this record?")){try{await coll().doc(b.dataset.del).delete();load()}catch(x){alert(err(x))}}})}
-header();if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+const firebaseConfig = {
+  apiKey: "AIzaSyBQo16vaPP-Ep9ny8mtk3Gcr63qm0xR-8o",
+  authDomain: "prakruthi-business-manager.firebaseapp.com",
+  projectId: "prakruthi-business-manager",
+  storageBucket: "prakruthi-business-manager.firebasestorage.app",
+  messagingSenderId: "122492931488",
+  appId: "1:122492931488:web:9ff1c942413d624a4368c5",
+  measurementId: "G-9CK2TDZSJD"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const company = "prakruthi";
+const OWNER_UID = "qZUESmQWLgbd59F4FWot2jVpVFG2";
+
+const defs = {
+  customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["address", "Address", "textarea"], ["service", "Interested service", "text"], ["notes", "Notes", "textarea"]] },
+  followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["dueDate", "Follow-up date", "date", 1], ["status", "Status", "select", 1, ["Pending", "Completed"]], ["notes", "Notes", "textarea"]] },
+  projects: { title: "Projects", hint: "Track project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["siteAddress", "Site address", "textarea"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
+  quotations: { title: "Quotations", hint: "Quotation register", fields: [["quotationNo", "Quotation number", "text", 1], ["customerName", "Customer name", "text", 1], ["date", "Date", "date", 1], ["amount", "Amount (INR)", "number", 1], ["status", "Status", "select", 1, ["Draft", "Sent", "Approved", "Rejected"]], ["notes", "Notes", "textarea"]] },
+  payments: { title: "Payments", hint: "Record received payments", fields: [["customerName", "Customer name", "text", 1], ["projectName", "Project name", "text"], ["amount", "Amount received (INR)", "number", 1], ["date", "Payment date", "date", 1], ["method", "Method", "select", 0, ["UPI", "Bank transfer", "Cash", "Cheque", "Other"]], ["reference", "Transaction reference", "text"]] }
+};
+
+let tab = "customers", user = null, profile = null, rows = [];
+const el = id => document.getElementById(id);
+const coll = () => db.collection(tab);
+
+function err(e) {
+  if (e.code === "auth/invalid-credential") return "Email or password is incorrect.";
+  if (e.code === "auth/too-many-requests") return "Too many attempts. Try later.";
+  if (e.code === "permission-denied") return "Access denied by Firestore security rules.";
+  return e.message || "An unexpected error occurred.";
+}
+function role() { return user && user.uid === OWNER_UID ? "admin" : (profile && profile.role) || ""; }
+function isAdmin() { return role() === "admin"; }
+function isManager() { return isAdmin() || role() === "manager"; }
+function canRead(c) {
+  if (isManager()) return true;
+  return role() === "staff" && ["customers", "followups", "projects"].includes(c);
+}
+function canCreate(c) {
+  if (isAdmin()) return true;
+  if (role() === "manager") return ["customers", "followups", "projects", "quotations"].includes(c);
+  return role() === "staff" && c === "followups";
+}
+function canUpdate(c) { return canCreate(c); }
+function canDelete(c) { return isManager() && c !== "payments" ? true : isAdmin(); }
+function showMessage(message) { if (el("records")) el("records").textContent = message; }
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+}
+function configureNavigation() {
+  document.querySelectorAll("nav button[data-tab]").forEach(button => {
+    const collection = button.dataset.tab;
+    button.hidden = !canRead(collection);
+    button.onclick = () => {
+      if (!canRead(collection)) return;
+      tab = collection;
+      document.querySelectorAll("nav button[data-tab]").forEach(item => item.classList.toggle("active", item === button));
+      if (el("recordform")) el("recordform").hidden = true;
+      load();
+    };
+  });
+}
+function updateDashboard() {
+  if (el("useremail")) el("useremail").textContent = `${user.email || ""} · ${role()}`;
+  configureNavigation();
+  const allowed = Object.keys(defs).filter(canRead);
+  if (!allowed.includes(tab)) tab = allowed[0] || "customers";
+  document.querySelectorAll("nav button[data-tab]").forEach(button => button.classList.toggle("active", button.dataset.tab === tab));
+  if (el("add")) el("add").hidden = !canCreate(tab);
+}
+
+auth.onAuthStateChanged(async currentUser => {
+  user = currentUser;
+  profile = null;
+  if (el("login")) el("login").hidden = !!currentUser;
+  if (el("dashboard")) el("dashboard").hidden = !currentUser;
+  if (el("userbar")) el("userbar").hidden = !currentUser;
+  if (!currentUser) { rows = []; return; }
+  try {
+    // Read the pre-created profile. Never create or promote a user from client-side code.
+    const snap = await db.collection("users").doc(currentUser.uid).get();
+    if (!snap.exists) throw new Error("No user profile found. Ask the Admin to create your Firestore users document.");
+    profile = snap.data();
+    if (profile.companyId !== company || profile.active !== true || !["admin", "manager", "staff"].includes(role())) {
+      throw new Error("Your account is inactive or has no valid Prakruthi role. Contact Admin.");
+    }
+    updateDashboard();
+    await load();
+  } catch (e) {
+    showMessage(err(e));
+    await auth.signOut();
+    if (el("loginmsg")) el("loginmsg").textContent = err(e);
+  }
+});
+
+el("loginform").onsubmit = async e => {
+  e.preventDefault();
+  el("loginmsg").textContent = "Signing in…";
+  try { await auth.signInWithEmailAndPassword(el("email").value.trim(), el("password").value); }
+  catch (x) { el("loginmsg").textContent = err(x); }
+};
+el("logout").onclick = () => auth.signOut();
+function header() {
+  el("title").textContent = defs[tab].title;
+  el("hint").textContent = defs[tab].hint;
+  if (el("add")) el("add").hidden = !canCreate(tab);
+}
+el("add").onclick = () => { if (canCreate(tab)) form(); };
+el("cancel").onclick = () => { el("recordform").hidden = true; };
+
+function form(record) {
+  if (!canCreate(tab) && !(record && canUpdate(tab))) return;
+  const r = record || {};
+  el("fields").innerHTML = defs[tab].fields.map(([key, label, type, required, options]) => {
+    const value = r[key] ?? "";
+    let control;
+    if (type === "textarea") control = `<textarea id="f_${key}">${escapeHtml(value)}</textarea>`;
+    else if (type === "select") control = `<select id="f_${key}"><option value="">Choose…</option>${options.map(option => `<option value="${escapeHtml(option)}" ${value === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`;
+    else control = `<input id="f_${key}" type="${type}" value="${escapeHtml(value)}" ${required ? "required" : ""}>`;
+    return `<label>${escapeHtml(label)}${control}</label>`;
+  }).join("");
+  el("recordform").dataset.id = r.id || "";
+  el("recordform").hidden = false;
+  el("formmsg").textContent = "";
+}
+
+el("recordform").onsubmit = async e => {
+  e.preventDefault();
+  const id = el("recordform").dataset.id;
+  if (id ? !canUpdate(tab) : !canCreate(tab)) { el("formmsg").textContent = "You do not have permission to save this record."; return; }
+  const data = { companyId: company, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+  defs[tab].fields.forEach(([key, , type]) => {
+    const value = el("f_" + key).value.trim();
+    data[key] = type === "number" ? (value ? Number(value) : 0) : value;
+  });
+  try {
+    if (id) await coll().doc(id).update(data);
+    else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); await coll().add(data); }
+    el("recordform").hidden = true;
+    await load();
+  } catch (x) { el("formmsg").textContent = err(x); }
+};
+
+async function load() {
+  if (!user || !profile || !canRead(tab)) return;
+  header(); showMessage("Loading…");
+  try {
+    const snapshot = await coll().where("companyId", "==", company).limit(100).get();
+    rows = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    render();
+    for (const [collection, countId] of [["customers", "ncustomers"], ["followups", "nfollowups"], ["projects", "nprojects"], ["payments", "npayments"]]) {
+      if (!canRead(collection) || !el(countId)) continue;
+      try {
+        const countSnapshot = await db.collection(collection).where("companyId", "==", company).get();
+        el(countId).textContent = countSnapshot.size;
+      } catch (_) { el(countId).textContent = "—"; }
+    }
+  } catch (x) { rows = []; showMessage(err(x)); }
+}
+function render() {
+  if (!rows.length) { el("records").innerHTML = '<div class="empty">No records yet. Click + Add new to create your first record.</div>'; return; }
+  const fields = defs[tab].fields;
+  el("records").innerHTML = rows.map(record => {
+    const title = escapeHtml(record[fields[0][0]] || "Untitled");
+    const secondary = escapeHtml(record[fields[1][0]] || "");
+    const status = record.status ? " · " + escapeHtml(record.status) : "";
+    const amount = record.amount !== undefined ? " · ₹" + escapeHtml(record.amount) : "";
+    const edit = canUpdate(tab) ? `<button data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
+    const del = canDelete(tab) ? ` <button data-del="${escapeHtml(record.id)}">Delete</button>` : "";
+    return `<div class="item"><div><b>${title}</b><small>${secondary}${status}${amount}</small></div><div>${edit}${del}</div></div>`;
+  }).join("");
+  el("records").querySelectorAll("[data-edit]").forEach(button => {
+    button.onclick = () => { const record = rows.find(item => item.id === button.dataset.edit); if (record) form(record); };
+  });
+  el("records").querySelectorAll("[data-del]").forEach(button => {
+    button.onclick = async () => {
+      if (!canDelete(tab) || !confirm("Delete this record?")) return;
+      try { await coll().doc(button.dataset.del).delete(); await load(); }
+      catch (x) { alert(err(x)); }
+    };
+  });
+}
+
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
