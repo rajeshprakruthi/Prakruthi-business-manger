@@ -1,0 +1,17 @@
+{
+  "name": "Prakruthi Business Manager",
+  "short_name": "Prakruthi",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#102747",
+  "id": "prakruthi-business-manager",
+  "description": "Business Management App for Prakruthi Electrical and Automation",
+  "dir": "ltr",
+  "scope": "/Prakruthi-business-manger/",
+  "lang": "en",
+  "orientation": "any",
+  "categories": [
+    "business"
+  ]
+}
