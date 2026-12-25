@@ -1,0 +1,39 @@
+PRAKRUTHI BUSINESS MANAGER - STARTER
+====================================
+
+This is a first working starter, not the final production app.
+
+1. Firebase Authentication:
+   Console > Authentication > Sign-in method > Email/Password > Enable.
+   Sign in with the existing account created in Firebase Authentication.
+
+2. Verify the exact User UID:
+   Authentication > Users > click your email > copy User UID.
+   Do not use a random Firestore document ID.
+
+3. Firestore security:
+   Open firestore.rules in this folder.
+   Replace REPLACE_WITH_YOUR_AUTH_UID with the exact Authentication UID.
+   Firebase Console > Firestore Database > Rules > replace rules > Publish.
+   These rules are single-admin only. Do not enable staff users yet.
+
+4. Hosting:
+   Upload all files in this folder to an HTTPS static host. The root URL must serve index.html.
+   Firebase web app config is already in app.js.
+   Firebase Console > Authentication > Settings > Authorized domains:
+   add the exact hostname of your hosted app.
+
+5. Open the HTTPS URL in your browser and sign in.
+   After login, the app writes your profile to users/{your-auth-uid}.
+   Create your first customer from the Customers tab.
+
+Windows 7:
+- No Node.js installation is required to run these static files.
+- Do not open index.html by double-clicking; Firebase login requires HTTPS hosting.
+- Windows 7 is unsupported by Microsoft and browser vendors. Supermium may run it, but compatibility cannot be guaranteed.
+- This app requires internet for Firebase cloud data. The app shell can be cached, but Firestore data is not fully offline.
+
+Security:
+- Never share your Firebase password or service-account private key.
+- Firebase web apiKey is public app configuration, not a server secret.
+- Back up business data. This starter is not yet a complete accounting or quotation PDF system.

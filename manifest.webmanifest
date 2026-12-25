@@ -1,0 +1,9 @@
+{
+  "name": "Prakruthi Business Manager",
+  "short_name": "Prakruthi",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f3f5f8",
+  "theme_color": "#102747",
+  "icons": []
+}
