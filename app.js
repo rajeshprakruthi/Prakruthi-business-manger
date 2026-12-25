@@ -78,7 +78,8 @@ auth.onAuthStateChanged(async currentUser => {
   if (el("login")) el("login").hidden = !!currentUser;
   if (el("dashboard")) el("dashboard").hidden = !currentUser;
   if (el("userbar")) el("userbar").hidden = !currentUser;
-  if (!currentUser) { rows = []; return; }
+  if (!currentUser) { rows = []; if (el("loginmsg")) el("loginmsg").textContent = ""; return; }
+  if (el("loginmsg")) el("loginmsg").textContent = "";
   try {
     // Read the pre-created profile. Never create or promote a user from client-side code.
     const snap = await db.collection("users").doc(currentUser.uid).get();
