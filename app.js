@@ -183,14 +183,15 @@ async function load() {
         String(now.getDate()).padStart(2, "0")
       ].join("-");
 
-      const todayCount = countSnapshot.docs.filter(doc => {
-        const data = doc.data();
-        return data.dueDate === today && data.status !== "Completed";
-      }).length;
+    const todayCount = countSnapshot.docs.filter(doc => {
+  const data = doc.data();
+  const date = String(data.dueDate || "").slice(0, 10);
+  const status = String(data.status || "").trim().toLowerCase();
 
-      el(countId).textContent = todayCount;
-    } else {
-      el(countId).textContent = countSnapshot.size;
+  return date === today && status !== "completed";
+}).length;
+
+el(countId).textContent = todayCount;
     }
   } catch (_) {
     el(countId).textContent = "–";
