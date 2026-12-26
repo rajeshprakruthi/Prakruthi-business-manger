@@ -188,3 +188,54 @@ function render() {
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
+
+// Dashboard cards open their respective modules
+const dashboardPanel = document.querySelector("#dashboard .panel");
+const dashboardTabs = document.getElementById("tabs");
+
+if (dashboardPanel) dashboardPanel.hidden = true;
+if (dashboardTabs) dashboardTabs.hidden = true;
+
+document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
+  card.style.cursor = "pointer";
+  card.addEventListener("click", () => {
+    const collection = card.dataset.openTab;
+    if (!canRead(collection)) return;
+
+    tab = collection;
+    if (dashboardPanel) dashboardPanel.hidden = false;
+
+    document.querySelectorAll("nav button[data-tab]").forEach(button => {
+      button.classList.toggle("active", button.dataset.tab === collection);
+    });
+
+    load();
+    if (dashboardPanel) {
+      dashboardPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+});
+
+// Back to Dashboard button
+const backBtn = document.createElement("button");
+backBtn.id = "backToDashboard";
+backBtn.textContent = "← Back to Dashboard";
+backBtn.style.cssText = "display:none;margin:12px 0;padding:12px 18px;background:#102747;color:white;border:0;border-radius:8px;font-size:15px;";
+
+if (dashboardPanel) {
+  dashboardPanel.parentNode.insertBefore(backBtn, dashboardPanel);
+}
+
+backBtn.onclick = () => {
+  if (dashboardPanel) dashboardPanel.hidden = true;
+  if (dashboardTabs) dashboardTabs.hidden = true;
+  backBtn.style.display = "none";
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
+  card.addEventListener("click", () => {
+    if (dashboardTabs) dashboardTabs.hidden = false;
+    backBtn.style.display = "inline-block";
+  });
+});
