@@ -185,10 +185,18 @@ async function load() {
 
     const todayCount = countSnapshot.docs.filter(doc => {
   const data = doc.data();
-  const date = String(data.dueDate || "").slice(0, 10);
-  const status = String(data.status || "").trim().toLowerCase();
+
+  const date = String(
+    data.dueDate || data.nextFollowUpDate || ""
+  ).slice(0, 10);
+
+  const status = String(data.status || "")
+    .trim().toLowerCase();
 
   return date === today && status !== "completed";
+}).length;
+
+el(countId).textContent = todayCount;
 }).length;
 
 el(countId).textContent = todayCount;
