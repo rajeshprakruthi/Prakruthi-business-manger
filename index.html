@@ -5,10 +5,10 @@
 <main><section id="login" class="login"><div class="card"><p class="gold">PRAKRUTHI WORKSPACE</p><h1>Business, organised.</h1><p>Sign in with your Firebase Authentication account.</p><form id="loginform"><label>Email<input id="email" type="email" required></label><label>Password<input id="password" type="password" required></label><button class="primary">Sign in</button><p id="loginmsg"></p></form><small>Account creation is managed in Firebase Authentication.</small></div></section>
 <section id="dashboard" hidden><p class="gold">PRAKRUTHI WORKSPACE</p><h1>Dashboard</h1><p class="muted">Customers, follow-ups, projects and payments in one place.</p>
 <div class="stats">
-  <div class="stat-card">Today's Follow-ups<strong id="followups">0</strong></div>
+  <div class="stat-card" data-open-tab="followups">Today's Follow-ups<strong id="followups">0</strong></div>
   <div class="stat-card" data-open-tab="customers">Customers<strong id="customers">0</strong></div>
-  <div class="stat-card">Active Projects<strong id="projects">0</strong></div>
-  <div class="stat-card">Total Quotations<strong id="quotations">0</strong></div>
+  <div class="stat-card" data-open-tab="projects">Active Projects<strong id="projects">0</strong></div>
+  <div class="stat-card" data-open-tab="quotations">Total Quotations<strong id="quotations">0</strong></div>
   <div class="stat-card">Monthly Sales<strong id="monthlySales">₹0</strong></div>
   <div class="stat-card">Monthly Collection<strong id="monthlyCollection">₹0</strong></div>
   <div class="stat-card">Service<strong id="service">0</strong></div>
@@ -16,7 +16,7 @@
   <div class="stat-card">Outstanding<strong id="outstanding">₹0</strong></div>
   <div class="stat-card">Order<strong id="orders">0</strong></div>
   <div class="stat-card">Price List<strong id="priceList">Open</strong></div>
-  <div class="stat-card">Payments<strong id="payments">0</strong></div>
+  <div class="stat-card" data-open-tab="payments">Payments<strong id="payments">0</strong></div>
 </div>
 
 <div class="panel"><div class="panelhead"><div><h2 id="title">Customers</h2><p id="hint" class="muted">Customer contact records</p></div><button id="add" class="primary">+ Add new</button></div>
