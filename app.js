@@ -152,7 +152,7 @@ async function load() {
     const snapshot = await coll().where("companyId", "==", company).limit(100).get();
     rows = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     render();
-    for (const [collection, countId] of [["customers", "ncustomers"], ["followups", "nfollowups"], ["projects", "nprojects"], ["payments", "npayments"]]) {
+    for (const [collection, countId] of [["customers", "customers"], ["followups", "nfollowups"], ["projects", "nprojects"], ["payments", "npayments"]]) {
       if (!canRead(collection) || !el(countId)) continue;
       try {
         const countSnapshot = await db.collection(collection).where("companyId", "==", company).get();
