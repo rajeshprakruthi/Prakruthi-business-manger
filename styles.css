@@ -4,3 +4,52 @@
 [hidden] {
   display: none !important;
 }
+
+/* PRAKRUTHI PREMIUM DASHBOARD */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.stat-card {
+  background: linear-gradient(145deg, #102747, #183b63);
+  color: #ffffff;
+  padding: 22px 18px;
+  border-radius: 14px;
+  border: 1px solid #d4af37;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.10);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 85px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stat-card strong {
+  color: #f0c75e;
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(16,39,71,0.20);
+}
+
+@media (max-width: 700px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .stat-card {
+    padding: 16px 12px;
+    font-size: 12px;
+  }
+  .stat-card strong {
+    font-size: 21px;
+  }
+}
