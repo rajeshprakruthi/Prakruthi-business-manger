@@ -16,7 +16,18 @@ const OWNER_UID = "qZUESmQWLgbd59F4FWot2jVpVFG2";
 
 const defs = {
   customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["address", "Address", "textarea"], ["service", "Interested service", "text"], ["notes", "Notes", "textarea"]] },
-  followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["dueDate", "Follow-up date", "date", 1], ["status", "Status", "select", 1, ["Pending", "Completed"]], ["notes", "Notes", "textarea"]] },
+ followups: {
+  title: "Follow-ups",
+  hint: "Next actions and reminders",
+  fields: [
+    ["customerName", "Customer name", "text", 1],
+    ["phone", "Phone", "tel"],
+    ["dueDate", "Next follow-up date", "date", 1],
+    ["reminder", "Reminder", "datetime-local"],
+    ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]],
+    ["notes", "Remarks", "textarea"]
+  ]
+},
   projects: { title: "Projects", hint: "Track project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["siteAddress", "Site address", "textarea"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
   quotations: { title: "Quotations", hint: "Quotation register", fields: [["quotationNo", "Quotation number", "text", 1], ["customerName", "Customer name", "text", 1], ["date", "Date", "date", 1], ["amount", "Amount (INR)", "number", 1], ["status", "Status", "select", 1, ["Draft", "Sent", "Approved", "Rejected"]], ["notes", "Notes", "textarea"]] },
   payments: { title: "Payments", hint: "Record received payments", fields: [["customerName", "Customer name", "text", 1], ["projectName", "Project name", "text"], ["amount", "Amount received (INR)", "number", 1], ["date", "Payment date", "date", 1], ["method", "Method", "select", 0, ["UPI", "Bank transfer", "Cash", "Cheque", "Other"]], ["reference", "Transaction reference", "text"]] }
