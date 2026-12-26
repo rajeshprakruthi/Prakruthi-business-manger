@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#102747"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102747"><title>Prakruthi Business Manager</title><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"></head>
+<meta name="theme-color" content="#102747"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prakruthi Business Manager</title><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"></head>
 <body><header><div class="brand"><b>PRAKRUTHI</b><small>BUSINESS MANAGER</small></div><div id="userbar" hidden><span id="useremail"></span> <button id="logout">Sign out</button></div></header>
 <main><section id="login" class="login"><div class="card"><p class="gold">PRAKRUTHI WORKSPACE</p><h1>Business, organised.</h1><p>Sign in with your Firebase Authentication account.</p><form id="loginform"><label>Email<input id="email" type="email" required></label><label>Password<input id="password" type="password" required></label><button class="primary">Sign in</button><p id="loginmsg"></p></form><small>Account creation is managed in Firebase Authentication.</small></div></section>
 <section id="dashboard" hidden><p class="gold">PRAKRUTHI WORKSPACE</p><h1>Dashboard</h1><p class="muted">Customers, follow-ups, projects and payments in one place.</p>
@@ -13,12 +13,11 @@
   <div class="stat-card">Monthly Collection<strong id="monthlyCollection">₹0</strong></div>
   <div class="stat-card">Service<strong id="service">0</strong></div>
   <div class="stat-card">New Installation<strong id="installations">0</strong></div>
-  <div class="stat-card">Outstanding<strong id="outstanding">₹0</strong></div>
+  <div class="stat-card" data-open-tab="payments">Total Balance Payment<strong id="outstanding">₹0</strong></div>
   <div class="stat-card">Order<strong id="orders">0</strong></div>
   <div class="stat-card">Price List<strong id="priceList">Open</strong></div>
   <div class="stat-card" data-open-tab="payments">Payments<strong id="payments">0</strong></div>
 </div>
-
 <div class="panel"><div class="panelhead"><div><h2 id="title">Customers</h2><p id="hint" class="muted">Customer contact records</p></div><button id="add" class="primary">+ Add new</button></div>
 <form id="recordform" hidden><div id="fields" class="fields"></div><div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save record</button></div><p id="formmsg"></p></form><div id="records">Loading…</div></div><p class="foot">Firebase cloud sync · Prakruthi Electrical and Automation</p></section></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script src="app.js"></script></body></html>
