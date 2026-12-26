@@ -175,59 +175,24 @@ async function load() {
     const countSnapshot = await db.collection(collection)
       .where("companyId", "==", company).get();
 
-    if (collection === "followups") {
-      const now = new Date();
-      const today = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, "0"),
-        String(now.getDate()).padStart(2, "0")
-      ].join("-");
+   if (collection === "followups") {
+  const now = new Date();
+  const today = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")
+  ].join("-");
 
-    const todayCount = countSnapshot.docs.filter(doc => {
-  const data = doc.data();
-  let date = data.dueDate || data.nextFollowUpDate || "";
+  const todayCount = countSnapshot.docs.filter(doc => {
+    const data = doc.data();
+    const date = String(data.dueDate || "").slice(0, 10);
+    const status = String(data.status || "").trim().toLowerCase();
 
-  if (date && typeof date.toDate === "function") {
-    const d = date.toDate();
-    date = [
-      d.getFullYear(),
-      String(d.getMonth() + 1).padStart(2, "0"),
-      String(d.getDate()).padStart(2, "0")
-    ].join("-");
-  } else {
-    date = String(date).slice(0, 10);
-  }
+    return date === today && status !== "completed";
+  }).length;
 
-  const status = String(data.status || "").trim().toLowerCase();
-
-  return date === today && status !== "completed";
-}).length;
-
-el(countId).textContent = todayCount;
-}).length;
-
-el(countId).textContent = todayCount;
-    }
-  } catch (_) {
-    el(countId).textContent = "–";
-  }
+  el(countId).textContent = todayCount;
 }
-    }
-  } catch (x) { rows = []; showMessage(err(x)); }
-}
-function render() {
-  if (!rows.length) { el("records").innerHTML = '<div class="empty">No records yet. Click + Add new to create your first record.</div>'; return; }
-  const fields = defs[tab].fields;
-  el("records").innerHTML = rows.map(record => {
-    const title = escapeHtml(record[fields[0][0]] || "Untitled");
-    const secondary = escapeHtml(record[fields[1][0]] || "");
-    const status = record.status ? " · " + escapeHtml(record.status) : "";
-    const amount = record.amount !== undefined ? " · ₹" + escapeHtml(record.amount) : "";
-    const edit = canUpdate(tab) ? `<button data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
-    const del = canDelete(tab) ? ` <button data-del="${escapeHtml(record.id)}">Delete</button>` : "";
-    return `<div class="item"><div><b>${title}</b><small>${secondary}${status}${amount}</small></div><div>${edit}${del}</div></div>`;
-  }).join("");
-  el("records").querySelectorAll("[data-edit]").forEach(button => {
     button.onclick = () => { const record = rows.find(item => item.id === button.dataset.edit); if (record) form(record); };
   });
   el("records").querySelectorAll("[data-del]").forEach(button => {
