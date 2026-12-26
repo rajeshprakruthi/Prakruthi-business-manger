@@ -137,12 +137,26 @@ function render() {
     const secondary = escapeHtml(record.phone || record.status || record.email || record.date || "");
     const editButton = canUpdate(tab) ? `<button type="button" data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
     const deleteButton = canDelete(tab) ? `<button type="button" data-del="${escapeHtml(record.id)}">Delete</button>` : "";
-    const isCompleted = String(record.status || "").trim().toLowerCase() === "completed";
-    const clearButton = tab === "followups" && canUpdate(tab)
-      ? `<button type="button" data-clear="${escapeHtml(record.id)}">${isCompleted ? "Reopen" : "Clear"}</button>`
-      : "";
-    return `<div class="record"><div class="record-info"><b>${title}</b><small>${secondary}</small></div><div class="record-actions">${clearButton} ${editButton} ${deleteButton}</div></div>`;
+    return `<div class="record"><div class="record-info"><b>${title}</b><small>${secondary}</small></div><div class="record-actions">${editButton} ${deleteButton}</div></div>`;
   }).join("");
+
+  if (tab === "payments") {
+    records.insertAdjacentHTML("afterbegin", '<div id="customerBalances" class="balance-summary"><h3>Customer-wise Balance Payment</h3><p>Loading balances…</p></div>');
+    getBalanceSummary().then(balances => {
+      const panel = el("customerBalances");
+      if (!panel) return;
+      if (!balances.length) {
+        panel.innerHTML = '<h3>Customer-wise Balance Payment</h3><p>No project or payment amounts recorded yet.</p>';
+        return;
+      }
+      panel.innerHTML = '<h3>Customer-wise Balance Payment</h3>' + balances.map(item =>
+        `<div class="record"><div class="record-info"><b>${escapeHtml(item.customerName)}</b><small>Project: ₹${item.projectAmount.toLocaleString("en-IN")} · Received: ₹${item.received.toLocaleString("en-IN")}</small></div><div class="record-actions"><b>Balance: ₹${item.balance.toLocaleString("en-IN")}</b></div></div>`
+      ).join("");
+    }).catch(e => {
+      const panel = el("customerBalances");
+      if (panel) panel.innerHTML = '<h3>Customer-wise Balance Payment</h3><p>' + escapeHtml(err(e)) + '</p>';
+    });
+  }
 
   records.querySelectorAll("[data-edit]").forEach(button => {
     button.onclick = () => {
@@ -150,27 +164,6 @@ function render() {
       if (record) form(record);
     };
   });
-  records.querySelectorAll("[data-clear]").forEach(button => {
-    button.onclick = async () => {
-      if (tab !== "followups" || !canUpdate(tab)) return;
-      const record = rows.find(item => item.id === button.dataset.clear);
-      if (!record) return;
-      const completed = String(record.status || "").trim().toLowerCase() === "completed";
-      const nextStatus = completed ? "Pending" : "Completed";
-      const promptText = completed
-        ? "Reopen this follow-up and set it to Pending?"
-        : "Mark this follow-up as Completed? It will disappear from Today's Follow-ups.";
-      if (!confirm(promptText)) return;
-      try {
-        await db.collection("followups").doc(button.dataset.clear).update({
-          status: nextStatus,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        await load();
-      } catch (x) { alert(err(x)); }
-    };
-  });
-
   records.querySelectorAll("[data-del]").forEach(button => {
     button.onclick = async () => {
       if (!canDelete(tab) || !confirm("Delete this record?")) return;
@@ -192,6 +185,31 @@ function localDateKey(value) {
 function todayKey() {
   const now = new Date();
   return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+}
+
+async function getBalanceSummary() {
+  const [projectSnap, paymentSnap] = await Promise.all([
+    db.collection("projects").where("companyId", "==", company).get(),
+    db.collection("payments").where("companyId", "==", company).get()
+  ]);
+  const totals = {};
+  projectSnap.docs.forEach(doc => {
+    const d = doc.data();
+    const name = String(d.customerName || "Unknown customer").trim();
+    if (!totals[name]) totals[name] = { customerName: name, projectAmount: 0, received: 0, balance: 0 };
+    totals[name].projectAmount += Number(d.value || 0);
+  });
+  paymentSnap.docs.forEach(doc => {
+    const d = doc.data();
+    const name = String(d.customerName || "Unknown customer").trim();
+    if (!totals[name]) totals[name] = { customerName: name, projectAmount: 0, received: 0, balance: 0 };
+    totals[name].received += Number(d.amount || 0);
+  });
+  return Object.values(totals).map(item => ({
+    ...item,
+    balance: Math.max(0, item.projectAmount - item.received)
+  })).filter(item => item.projectAmount > 0 || item.received > 0)
+    .sort((a, b) => b.balance - a.balance);
 }
 
 async function load() {
@@ -219,6 +237,15 @@ async function load() {
         }
       } catch (e) {
         el(countId).textContent = "–";
+      }
+    }
+    if (el("outstanding")) {
+      try {
+        const balances = await getBalanceSummary();
+        const totalBalance = balances.reduce((sum, item) => sum + item.balance, 0);
+        el("outstanding").textContent = "₹" + totalBalance.toLocaleString("en-IN");
+      } catch (e) {
+        el("outstanding").textContent = "–";
       }
     }
   } catch (x) {
