@@ -185,13 +185,20 @@ async function load() {
 
     const todayCount = countSnapshot.docs.filter(doc => {
   const data = doc.data();
+  let date = data.dueDate || data.nextFollowUpDate || "";
 
-  const date = String(
-    data.dueDate || data.nextFollowUpDate || ""
-  ).slice(0, 10);
+  if (date && typeof date.toDate === "function") {
+    const d = date.toDate();
+    date = [
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, "0"),
+      String(d.getDate()).padStart(2, "0")
+    ].join("-");
+  } else {
+    date = String(date).slice(0, 10);
+  }
 
-  const status = String(data.status || "")
-    .trim().toLowerCase();
+  const status = String(data.status || "").trim().toLowerCase();
 
   return date === today && status !== "completed";
 }).length;
