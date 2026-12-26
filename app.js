@@ -191,8 +191,8 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 
 // Dashboard cards open their respective modules
 const dashboardPanel = document.querySelector("#dashboard .panel");
+const dashboardStats = document.querySelector("#dashboard .stats");
 const dashboardTabs = document.getElementById("tabs");
-
 if (dashboardPanel) dashboardPanel.hidden = true;
 if (dashboardTabs) dashboardTabs.hidden = true;
 
