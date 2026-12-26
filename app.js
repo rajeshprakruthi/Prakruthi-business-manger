@@ -163,12 +163,39 @@ async function load() {
     const snapshot = await coll().where("companyId", "==", company).limit(100).get();
     rows = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
     render();
-    for (const [collection, countId] of [["customers", "customers"], ["followups", "nfollowups"], ["projects", "nprojects"], ["payments", "npayments"]]) {
-      if (!canRead(collection) || !el(countId)) continue;
-      try {
-        const countSnapshot = await db.collection(collection).where("companyId", "==", company).get();
-        el(countId).textContent = countSnapshot.size;
-      } catch (_) { el(countId).textContent = "—"; }
+    for (const [collection, countId] of [
+  ["customers", "customers"],
+ ["followups", "followups"],
+["projects", "projects"],
+["payments", "payments"]
+]) {
+  if (!canRead(collection) || !el(countId)) continue;
+
+  try {
+    const countSnapshot = await db.collection(collection)
+      .where("companyId", "==", company).get();
+
+    if (collection === "followups") {
+      const now = new Date();
+      const today = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, "0"),
+        String(now.getDate()).padStart(2, "0")
+      ].join("-");
+
+      const todayCount = countSnapshot.docs.filter(doc => {
+        const data = doc.data();
+        return data.dueDate === today && data.status !== "Completed";
+      }).length;
+
+      el(countId).textContent = todayCount;
+    } else {
+      el(countId).textContent = countSnapshot.size;
+    }
+  } catch (_) {
+    el(countId).textContent = "–";
+  }
+}
     }
   } catch (x) { rows = []; showMessage(err(x)); }
 }
