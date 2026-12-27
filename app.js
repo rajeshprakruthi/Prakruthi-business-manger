@@ -461,10 +461,13 @@ function render() {
           db.collection("payments").where("companyId", "==", company).get(),
           db.collection("projects").where("companyId", "==", company).get()
         ]);
-        const customerName = String(customer.name || customer.customerName || "").trim().toLowerCase();
+        const customerName = String(customer.customerName || customer.name || "").trim().toLowerCase();
+        const projectName = String(customer.name || customer.projectName || "").trim().toLowerCase();
         const payments = paymentSnap.docs.map(doc => ({id:doc.id,...doc.data()})).filter(p =>
+          (p.projectId && p.projectId === customer.id) ||
           (p.customerId && p.customerId === customer.id) ||
-          String(p.customerName || "").trim().toLowerCase() === customerName
+          (customerName && String(p.customerName || "").trim().toLowerCase() === customerName) ||
+          (tab === "projects" && projectName && String(p.projectName || "").trim().toLowerCase() === projectName)
         ).sort((a,b) => String(a.date || "").localeCompare(String(b.date || "")));
         const projects = projectSnap.docs.map(doc => doc.data()).filter(p =>
           (p.customerId && p.customerId === customer.id) ||
@@ -486,36 +489,44 @@ function render() {
     };
   });
 
-  records.querySelectorAll("[data-payment-edit]").forEach(button => {
-    button.onclick = async () => {
-      if (!canUpdate("payments")) return;
-      const paymentId = button.dataset.paymentEdit;
-      const ownerId = button.dataset.paymentOwner;
-      const panel = records.querySelector(`[data-payment-details-panel="${ownerId}"]`);
-      const content = panel && panel.querySelector("[data-payment-details-content]");
-      if (!content) return;
+  records.addEventListener("click", async event => {
+    const button = event.target.closest("[data-payment-edit]");
+    if (!button || !records.contains(button)) return;
+    if (!canUpdate("payments")) return;
+    const paymentId = button.dataset.paymentEdit;
+    const ownerId = button.dataset.paymentOwner;
+    const panel = records.querySelector(`[data-payment-details-panel="${ownerId}"]`);
+    const content = panel && panel.querySelector("[data-payment-details-content]");
+    if (!content) return;
+    try {
       const snap = await db.collection("payments").doc(paymentId).get();
       if (!snap.exists) { alert("Payment record not found."); return; }
       const p = snap.data();
-      const formId = `payment-edit-${paymentId}`;
       if (content.querySelector(`[data-payment-edit-form="${paymentId}"]`)) return;
-      button.insertAdjacentHTML("afterend", `<form data-payment-edit-form="${escapeHtml(paymentId)}" style="margin-top:8px;padding:10px;border:1px solid #dbe2ea;border-radius:8px"><label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required value="${Number(p.amount || 0)}" style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><label style="display:block;margin-top:7px">Payment Date<input name="date" type="date" required value="${escapeHtml(p.date || "")}" style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><label style="display:block;margin-top:7px">Payment Method<select name="method" required style="display:block;width:100%;padding:7px;box-sizing:border-box"><option ${p.method === "UPI" ? "selected" : ""}>UPI</option><option ${p.method === "Bank" ? "selected" : ""}>Bank</option><option ${p.method === "Cash" ? "selected" : ""}>Cash</option><option ${p.method === "Cheque" ? "selected" : ""}>Cheque</option></select></label><label style="display:block;margin-top:7px">Transaction Reference<input name="reference" value="${escapeHtml(p.reference || "")}" style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><button type="submit" style="margin-top:8px">Update Payment</button> <button type="button" data-payment-edit-cancel>Cancel</button><small data-edit-payment-msg style="display:block;margin-top:6px"></small></form>`);
+      button.insertAdjacentHTML("afterend", `<form data-payment-edit-form="${escapeHtml(paymentId)}" style="margin-top:8px;padding:10px;border:1px solid #dbe2ea;border-radius:8px"><label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required value="${Number(p.amount || 0)}" style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><label style="display:block;margin-top:7px">Payment Date<input name="date" type="date" required value="${escapeHtml(p.date || "")}" style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><label style="display:block;margin-top:7px">Payment Method<select name="method" required style="display:block;width:100%;padding:7px;box-sizing:border-box"><option value="UPI" ${p.method === "UPI" ? "selected" : ""}>UPI</option><option value="Bank" ${p.method === "Bank" ? "selected" : ""}>Bank</option><option value="Cash" ${p.method === "Cash" ? "selected" : ""}>Cash</option><option value="Cheque" ${p.method === "Cheque" ? "selected" : ""}>Cheque</option><option value="Other" ${p.method === "Other" ? "selected" : ""}>Other</option></select></label><label style="display:block;margin-top:7px">Transaction Reference<input name="reference" value="${escapeHtml(p.reference || "")}" style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><button type="submit" style="margin-top:8px">Update Payment</button> <button type="button" data-payment-edit-cancel>Cancel</button><small data-edit-payment-msg style="display:block;margin-top:6px"></small></form>`);
       const form = content.querySelector(`[data-payment-edit-form="${paymentId}"]`);
       form.querySelector("[data-payment-edit-cancel]").onclick = () => form.remove();
-      form.onsubmit = async event => {
-        event.preventDefault();
+      form.onsubmit = async submitEvent => {
+        submitEvent.preventDefault();
         const amount = Number(form.elements.amount.value || 0);
-        if (!(amount > 0)) return;
+        if (!(amount > 0) || !form.elements.date.value || !form.elements.method.value) return;
         const submit = form.querySelector('button[type="submit"]');
         submit.disabled = true;
         form.querySelector("[data-edit-payment-msg]").textContent = "Updating…";
         try {
-          await db.collection("payments").doc(paymentId).update({ amount, date: form.elements.date.value, method: form.elements.method.value, reference: form.elements.reference.value.trim(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+          await db.collection("payments").doc(paymentId).update({
+            amount, date: form.elements.date.value, method: form.elements.method.value,
+            reference: form.elements.reference.value.trim(),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
           await load();
           alert("Payment details updated successfully.");
-        } catch (error) { form.querySelector("[data-edit-payment-msg]").textContent = err(error); submit.disabled = false; }
+        } catch (error) {
+          form.querySelector("[data-edit-payment-msg]").textContent = err(error);
+          submit.disabled = false;
+        }
       };
-    };
+    } catch (error) { alert(err(error)); }
   });
 
   records.querySelectorAll("[data-payment-toggle]").forEach(button => {
