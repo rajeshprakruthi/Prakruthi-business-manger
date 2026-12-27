@@ -285,8 +285,8 @@ function render() {
     ? [...rows].sort((a, b) => String(a.dueDate || a.nextFollowUpDate || "").localeCompare(String(b.dueDate || b.nextFollowUpDate || "")))
     : rows;
   records.innerHTML = displayRows.map(record => {
-    const titleKey = tab === "quotations" ? "customerName" : fields[0][0];
-    const title = escapeHtml(record[titleKey] || (tab === "quotations" ? record.quotationNo : record.customerName) || "Untitled");
+    const titleKey = tab === "quotations" ? "customerName" : (tab === "projects" ? "customerName" : fields[0][0]);
+    const title = escapeHtml(record[titleKey] || (tab === "projects" ? (record.name || record.projectName) : (tab === "quotations" ? record.quotationNo : record.customerName)) || "Untitled");
     const secondaryValue = (tab === "followups" || tab === "customers")
       ? (record.createdAt && typeof record.createdAt.toDate === "function"
           ? record.createdAt.toDate().toLocaleDateString("en-CA")
@@ -310,9 +310,9 @@ function render() {
     const paymentForm = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<form data-payment-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Customer Payment</b><label style="display:block;margin:8px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:8px 0">Transaction Reference (optional)<input name="reference" type="text" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button> <button type="button" data-payment-cancel="${escapeHtml(record.id)}">Cancel</button><small data-payment-msg style="display:block;margin-top:6px"></small></form>` : "";
     const nextFollowupButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Next Follow-up</button>` : "";
     const nextFollowupForm = tab === "followups" && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark<textarea name="nextRemark" required placeholder="Enter follow-up remark" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
-    const fullDetails = (tab === "followups" || tab === "customers" || tab === "quotations") ? `
+    const fullDetails = (tab === "followups" || tab === "customers" || tab === "projects" || tab === "quotations") ? `
       <div style="margin-top:8px;display:grid;gap:5px">
-        ${tab === "projects" ? `<div><b>Project Name:</b> ${escapeHtml(record.name || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
+        ${tab === "projects" ? `<div><b>Customer Name:</b> ${escapeHtml(record.customerName || "—")}</div><div><b>Project Name:</b> ${escapeHtml(record.name || record.projectName || "—")}</div><div><b>Category:</b> ${escapeHtml(record.service || record.quotationType || record.category || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
         ${record.phone ? `<div><b>Phone:</b> ${escapeHtml(record.phone)}</div>` : ""}
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
         ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
@@ -330,7 +330,7 @@ function render() {
         ${record.quotationPdfLink ? `<div><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View Quotation PDF</a></div>` : ""}
         ${tab === "quotations" ? `<div><b>Quotation Categories:</b> ${escapeHtml((Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => item.category).join(", ") : (record.quotationType || "Not selected")))}</div>${Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => `<div>${escapeHtml(item.category)}: ₹${Number(item.amount || 0).toLocaleString("en-IN")}</div>`).join("") : ""}` : ""}
       </div>` : "";
-    const details = (tab === "followups" || tab === "customers" || tab === "quotations")
+    const details = (tab === "followups" || tab === "customers" || tab === "projects" || tab === "quotations")
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
     const phoneLine = (tab === "followups" || tab === "customers") && record.phone ? `<div style="margin-top:4px;font-size:13px;color:#64748b">${escapeHtml(record.phone)}</div>` : "";
@@ -478,11 +478,43 @@ function render() {
           <div><b>Total Amount:</b> ₹${totalAmount.toLocaleString("en-IN")}</div>
           <div><b>Total Paid:</b> ₹${paid.toLocaleString("en-IN")}</div>
           <div><b>Balance Payment:</b> ₹${balance.toLocaleString("en-IN")}</div>
-        </div><hr><b>Payment History</b>${payments.length ? payments.map((p,i) => `<div style="padding:9px 0;border-bottom:1px solid #e5e7eb"><b>${i+1}. ₹${Number(p.amount || 0).toLocaleString("en-IN")}</b><div>Date: ${escapeHtml(p.date || "—")}</div><div>Method: ${escapeHtml(p.method || "—")}</div><div>Transaction Reference: ${escapeHtml(p.reference || "—")}</div></div>`).join("") : "<p>No payments recorded yet.</p>"}`;
+        </div><hr><b>Payment History</b>${payments.length ? payments.map((p,i) => `<div style="padding:9px 0;border-bottom:1px solid #e5e7eb"><b>${i+1}. ₹${Number(p.amount || 0).toLocaleString("en-IN")}</b><div>Date: ${escapeHtml(p.date || "—")}</div><div>Method: ${escapeHtml(p.method || "—")}</div><div>Transaction Reference: ${escapeHtml(p.reference || "—")}</div>${canUpdate("payments") ? `<button type="button" data-payment-edit="${escapeHtml(p.id)}" data-payment-owner="${escapeHtml(customer.id)}" style="margin-top:6px">Edit Payment</button>` : ""}</div>`).join("") : "<p>No payments recorded yet.</p>"}`;
         panel.dataset.loaded = "true";
       } catch (error) {
         content.textContent = err(error);
       }
+    };
+  });
+
+  records.querySelectorAll("[data-payment-edit]").forEach(button => {
+    button.onclick = async () => {
+      if (!canUpdate("payments")) return;
+      const paymentId = button.dataset.paymentEdit;
+      const ownerId = button.dataset.paymentOwner;
+      const panel = records.querySelector(`[data-payment-details-panel="${ownerId}"]`);
+      const content = panel && panel.querySelector("[data-payment-details-content]");
+      if (!content) return;
+      const snap = await db.collection("payments").doc(paymentId).get();
+      if (!snap.exists) { alert("Payment record not found."); return; }
+      const p = snap.data();
+      const formId = `payment-edit-${paymentId}`;
+      if (content.querySelector(`[data-payment-edit-form="${paymentId}"]`)) return;
+      button.insertAdjacentHTML("afterend", `<form data-payment-edit-form="${escapeHtml(paymentId)}" style="margin-top:8px;padding:10px;border:1px solid #dbe2ea;border-radius:8px"><label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required value="${Number(p.amount || 0)}" style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><label style="display:block;margin-top:7px">Payment Date<input name="date" type="date" required value="${escapeHtml(p.date || "")}" style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><label style="display:block;margin-top:7px">Payment Method<select name="method" required style="display:block;width:100%;padding:7px;box-sizing:border-box"><option ${p.method === "UPI" ? "selected" : ""}>UPI</option><option ${p.method === "Bank" ? "selected" : ""}>Bank</option><option ${p.method === "Cash" ? "selected" : ""}>Cash</option><option ${p.method === "Cheque" ? "selected" : ""}>Cheque</option></select></label><label style="display:block;margin-top:7px">Transaction Reference<input name="reference" value="${escapeHtml(p.reference || "")}" style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><button type="submit" style="margin-top:8px">Update Payment</button> <button type="button" data-payment-edit-cancel>Cancel</button><small data-edit-payment-msg style="display:block;margin-top:6px"></small></form>`);
+      const form = content.querySelector(`[data-payment-edit-form="${paymentId}"]`);
+      form.querySelector("[data-payment-edit-cancel]").onclick = () => form.remove();
+      form.onsubmit = async event => {
+        event.preventDefault();
+        const amount = Number(form.elements.amount.value || 0);
+        if (!(amount > 0)) return;
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        form.querySelector("[data-edit-payment-msg]").textContent = "Updating…";
+        try {
+          await db.collection("payments").doc(paymentId).update({ amount, date: form.elements.date.value, method: form.elements.method.value, reference: form.elements.reference.value.trim(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+          await load();
+          alert("Payment details updated successfully.");
+        } catch (error) { form.querySelector("[data-edit-payment-msg]").textContent = err(error); submit.disabled = false; }
+      };
     };
   });
 
@@ -515,10 +547,10 @@ function render() {
       try {
         await db.collection("payments").add({
           companyId: company,
-          customerName: customer.name || customer.customerName || "",
-          customerId: customer.id,
+          customerName: customer.customerName || customer.name || "",
+          customerId: tab === "customers" ? customer.id : (customer.customerId || ""),
           projectId: tab === "projects" ? customer.id : "",
-          projectName: tab === "projects" ? (customer.name || "") : "",
+          projectName: tab === "projects" ? (customer.name || customer.projectName || "") : (customer.projectName || ""),
           phone: customer.phone || "",
           amount, date, method,
           reference: form.elements.reference.value.trim(),
