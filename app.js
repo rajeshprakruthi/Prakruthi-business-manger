@@ -217,6 +217,8 @@ function render() {
     const lostButton = (tab === "followups" || tab === "quotations") && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
     const viewButton = (tab === "followups" || tab === "customers") ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
+    const nextFollowupButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Next Follow-up</button>` : "";
+    const nextFollowupForm = tab === "followups" && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark<textarea name="nextRemark" required placeholder="Enter follow-up remark" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
     const fullDetails = (tab === "followups" || tab === "customers") ? `
       <div style="margin-top:8px;display:grid;gap:5px">
         ${record.phone ? `<div><b>Phone:</b> ${escapeHtml(record.phone)}</div>` : ""}
@@ -236,7 +238,7 @@ function render() {
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
     const phoneLine = (tab === "followups" || tab === "customers") && record.phone ? `<div style="margin-top:4px;font-size:13px;color:#64748b">${escapeHtml(record.phone)}</div>` : "";
-    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${viewButton} ${quoteButton} ${lostButton} ${convertButton}</div>${details}</div>`;
+    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${viewButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton}</div>${nextFollowupForm}${details}</div>`;
   }).join("");
 
   if (tab === "payments") {
@@ -261,6 +263,53 @@ function render() {
     button.onclick = () => {
       const actions = records.querySelector(`[data-actions-for="${button.dataset.toggleActions}"]`);
       if (actions) actions.hidden = !actions.hidden;
+    };
+  });
+
+  records.querySelectorAll("[data-next-toggle]").forEach(button => {
+    button.onclick = () => {
+      const form = records.querySelector(`[data-next-form="${button.dataset.nextToggle}"]`);
+      if (form) form.hidden = !form.hidden;
+    };
+  });
+  records.querySelectorAll("[data-next-cancel]").forEach(button => {
+    button.onclick = () => {
+      const form = records.querySelector(`[data-next-form="${button.dataset.nextCancel}"]`);
+      if (form) form.hidden = true;
+    };
+  });
+  records.querySelectorAll("[data-next-form]").forEach(form => {
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (tab !== "followups" || !canUpdate("followups")) return;
+      const recordId = form.dataset.nextForm;
+      const date = form.elements.nextDate.value;
+      const remark = form.elements.nextRemark.value.trim();
+      const msg = form.querySelector("[data-next-msg]");
+      if (!date || !remark) { if (msg) msg.textContent = "Date and remark are required."; return; }
+      const saveButton = form.querySelector('button[type="submit"]');
+      saveButton.disabled = true;
+      if (msg) msg.textContent = "Saving…";
+      try {
+        const record = rows.find(item => item.id === recordId) || {};
+        const oldNotes = String(record.notes || record.remarks || "").trim();
+        const combinedNotes = [oldNotes, `Follow-up ${date}: ${remark}`].filter(Boolean).join("\n");
+        await db.collection("followups").doc(recordId).update({
+          dueDate: date,
+          nextFollowUpDate: date,
+          notes: combinedNotes,
+          remarks: combinedNotes,
+          lastFollowupRemark: remark,
+          followupHistory: firebase.firestore.FieldValue.arrayUnion({ date, remark, addedAt: new Date().toISOString() }),
+          status: "Pending",
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        await load();
+        alert("Next follow-up date and remark saved.");
+      } catch (error) {
+        if (msg) msg.textContent = err(error);
+        saveButton.disabled = false;
+      }
     };
   });
 
