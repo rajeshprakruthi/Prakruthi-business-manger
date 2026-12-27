@@ -855,18 +855,31 @@ async function renderMonthlySalesProjects() {
       return;
     }
     const statuses = ["Enquiry", "Planning", "In progress", "Completed", "On hold"];
-    list.innerHTML = projects.map(project => {
+    const grouped = {};
+    projects.forEach(project => {
       const date = localDateKey(project.completedAt || project.updatedAt || project.createdAt) || todayKey();
-      const edit = canUpdate("projects") ? `<button type="button" data-monthly-edit="${escapeHtml(project.id)}">Edit</button>` : "";
-      const form = canUpdate("projects") ? `<form data-monthly-edit-form="${escapeHtml(project.id)}" hidden style="margin:10px 0;padding:12px;border:1px solid #dbe2ea;border-radius:8px;display:none;max-width:460px">
-        <label style="display:block;margin:7px 0">Customer Name<input name="customerName" required value="${escapeHtml(project.customerName || "")}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
-        <label style="display:block;margin:7px 0">Project Name<input name="name" required value="${escapeHtml(project.name || project.projectName || "")}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
-        <label style="display:block;margin:7px 0">Project Amount (₹)<input name="value" type="number" min="0" step="0.01" required value="${Number(project.value || project.amount || 0)}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
-        <label style="display:block;margin:7px 0">Project Status<select name="status" required style="display:block;width:100%;padding:8px;box-sizing:border-box">${statuses.map(status => `<option value="${status}" ${String(project.status || "") === status ? "selected" : ""}>${status}</option>`).join("")}</select></label>
-        <label style="display:block;margin:7px 0">Completion Date<input name="completedDate" type="date" value="${escapeHtml(date)}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
-        <button type="submit">Save Changes</button> <button type="button" data-monthly-cancel="${escapeHtml(project.id)}">Cancel</button><small data-monthly-msg style="display:block;margin-top:6px"></small>
-      </form>` : "";
-      return `<div class="record" style="margin:10px 0;padding:10px 0;border-bottom:1px solid #e5e7eb"><div class="record-info"><b>${escapeHtml(project.customerName || "Unknown customer")}</b><small>${escapeHtml(project.name || project.projectName || "Project")} · ₹${Number(project.value || project.amount || 0).toLocaleString("en-IN")} · Completed: ${escapeHtml(date)}</small></div><div class="record-actions">${edit}</div>${form}</div>`;
+      const monthKey = date.slice(0, 7);
+      if (!grouped[monthKey]) grouped[monthKey] = [];
+      grouped[monthKey].push({ project, date });
+    });
+    list.innerHTML = Object.keys(grouped).sort((a, b) => b.localeCompare(a)).map(monthKey => {
+      const monthProjects = grouped[monthKey];
+      const monthTotal = monthProjects.reduce((sum, item) => sum + Number(item.project.value || item.project.amount || 0), 0);
+      const [year, month] = monthKey.split("-").map(Number);
+      const monthLabel = new Date(year, month - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+      const projectRows = monthProjects.map(({ project, date }) => {
+        const edit = canUpdate("projects") ? `<button type="button" data-monthly-edit="${escapeHtml(project.id)}">Edit</button>` : "";
+        const form = canUpdate("projects") ? `<form data-monthly-edit-form="${escapeHtml(project.id)}" hidden style="margin:10px 0;padding:12px;border:1px solid #dbe2ea;border-radius:8px;display:none;max-width:460px">
+          <label style="display:block;margin:7px 0">Customer Name<input name="customerName" required value="${escapeHtml(project.customerName || "")}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
+          <label style="display:block;margin:7px 0">Project Name<input name="name" required value="${escapeHtml(project.name || project.projectName || "")}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
+          <label style="display:block;margin:7px 0">Project Amount (₹)<input name="value" type="number" min="0" step="0.01" required value="${Number(project.value || project.amount || 0)}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
+          <label style="display:block;margin:7px 0">Project Status<select name="status" required style="display:block;width:100%;padding:8px;box-sizing:border-box">${statuses.map(status => `<option value="${status}" ${String(project.status || "") === status ? "selected" : ""}>${status}</option>`).join("")}</select></label>
+          <label style="display:block;margin:7px 0">Completion Date<input name="completedDate" type="date" value="${escapeHtml(date)}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
+          <button type="submit">Save Changes</button> <button type="button" data-monthly-cancel="${escapeHtml(project.id)}">Cancel</button><small data-monthly-msg style="display:block;margin-top:6px"></small>
+        </form>` : "";
+        return `<div class="record" style="margin:10px 0;padding:10px 0;border-bottom:1px solid #e5e7eb"><div class="record-info"><b>${escapeHtml(project.customerName || "Unknown customer")}</b><small>${escapeHtml(project.name || project.projectName || "Project")} · ₹${Number(project.value || project.amount || 0).toLocaleString("en-IN")} · Completed: ${escapeHtml(date)}</small></div><div class="record-actions">${edit}</div>${form}</div>`;
+      }).join("");
+      return `<section class="monthly-sales-month" style="margin:14px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px"><h3 style="margin:0 0 8px">${escapeHtml(monthLabel)} <span style="float:right">₹${monthTotal.toLocaleString("en-IN")}</span></h3>${projectRows}</section>`;
     }).join("");
     list.querySelectorAll("[data-monthly-edit]").forEach(button => button.onclick = () => {
       const form = list.querySelector(`[data-monthly-edit-form="${button.dataset.monthlyEdit}"]`);
