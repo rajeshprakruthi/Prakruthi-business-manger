@@ -19,7 +19,8 @@ const defs = {
   customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["address", "Address", "textarea"], ["service", "Interested service", "text"], ["notes", "Notes", "textarea"]] },
   followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["dueDate", "Next follow-up date", "date", 1], ["reminder", "Reminder", "datetime-local"], ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]], ["notes", "Remarks", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   projects: { title: "Projects", hint: "Track project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["siteAddress", "Site address", "textarea"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
-  quotations: { title: "Quotations", hint: "Quotation register", fields: [["quotationNo", "Quotation number", "text", 1], ["customerName", "Customer name", "text", 1], ["date", "Date", "date", 1], ["amount", "Amount (INR)", "number", 1], ["status", "Status", "select", 1, ["Draft", "Sent", "Approved", "Rejected"]], ["notes", "Notes", "textarea"]] },
+  quotations: { title: "Quotations", hint: "Quotation register", fields: [["quotationNo", "Quotation number", "text", 1], ["customerName", "Customer name", "text", 1], ["date", "Date", "date", 1], ["amount", "Amount (INR)", "number", 1], ["status", "Status", "select", 1, ["Draft", "Sent", "Approved", "Rejected"]], ["quotationPdfLink", "Google Drive PDF link", "url"], ["notes", "Quotation details / Notes", "textarea"]] },
+  lost: { title: "Lost", hint: "Customers marked as lost with remarks", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["service", "Interested service", "text"], ["lostRemark", "Lost remark", "textarea", 1], ["enquiryDate", "Added date", "date"], ["location", "Customer location", "location"], ["sitePhotoData", "Site photo", "photo"]] },
   payments: { title: "Payments", hint: "Record received payments", fields: [["customerName", "Customer name", "text", 1], ["projectName", "Project name", "text"], ["amount", "Amount received (INR)", "number", 1], ["date", "Payment date", "date", 1], ["method", "Method", "select", 0, ["UPI", "Bank transfer", "Cash", "Cheque", "Other"]], ["reference", "Transaction reference", "text"]] }
 };
 
@@ -36,11 +37,11 @@ function err(e) {
 function role() { return user && user.uid === OWNER_UID ? "admin" : (profile && profile.role) || ""; }
 function isAdmin() { return role() === "admin"; }
 function isManager() { return isAdmin() || role() === "manager"; }
-function canRead(c) { return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads"].includes(c)); }
+function canRead(c) { return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads", "lost", "quotations"].includes(c)); }
 function canCreate(c) {
   if (isAdmin()) return true;
-  if (role() === "manager") return ["customers", "followups", "projects", "quotations", "leads"].includes(c);
-  return role() === "staff" && ["followups", "leads"].includes(c);
+  if (role() === "manager") return ["customers", "followups", "projects", "quotations", "leads", "lost"].includes(c);
+  return role() === "staff" && ["followups", "leads", "lost"].includes(c);
 }
 function canUpdate(c) { return canCreate(c); }
 function canDelete(c) { return isAdmin() || (role() === "manager" && c !== "payments"); }
@@ -208,11 +209,11 @@ function render() {
     const secondary = escapeHtml(secondaryValue);
     const photo = record.sitePhotoData ? `<div style="margin-top:8px"><img src="${record.sitePhotoData}" alt="Site photo" style="max-width:180px;max-height:130px;object-fit:cover;border-radius:8px"></div>` : "";
     const locationLink = record.location ? `<div style="margin-top:7px"><a href="${escapeHtml(/^https?:\/\//i.test(record.location) ? record.location : `https://www.google.com/maps?q=${encodeURIComponent(record.location)}`)}" target="_blank" rel="noopener">📍 View customer location</a></div>` : "";
+    const quotationPdfLink = tab === "quotations" && record.quotationPdfLink ? `<div style="margin-top:7px"><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View / Download Quotation PDF</a></div>` : "";
     const editButton = canUpdate(tab) ? `<button type="button" data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
     const deleteButton = canDelete(tab) ? `<button type="button" data-del="${escapeHtml(record.id)}">Delete</button>` : "";
-    const completed = String(record.status || "").trim().toLowerCase() === "completed";
-    const clearButton = tab === "followups" && canUpdate(tab)
-      ? `<button type="button" data-clear="${escapeHtml(record.id)}">${completed ? "Reopen" : "Clear"}</button>` : "";
+    const quoteButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-quote="${escapeHtml(record.id)}">Quote</button>` : "";
+    const lostButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
     const viewButton = tab === "followups" ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
     const fullDetails = tab === "followups" ? `
       <div style="margin-top:8px;display:grid;gap:5px">
@@ -227,8 +228,8 @@ function render() {
       </div>` : "";
     const details = tab === "followups"
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}</div>`
-      : `${locationLink}${photo}`;
-    return `<div class="record" style="margin-bottom:16px;padding-bottom:6px"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:nowrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap">${secondary}</small></div><div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${editButton} ${clearButton} ${deleteButton} ${viewButton}</div>${details}</div>`;
+      : `${locationLink}${photo}${quotationPdfLink}`;
+    return `<div class="record" style="margin-bottom:16px;padding-bottom:6px"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:nowrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap">${secondary}</small></div><div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${editButton} ${deleteButton} ${viewButton} ${quoteButton} ${lostButton}</div>${details}</div>`;
   }).join("");
 
   if (tab === "payments") {
@@ -271,20 +272,46 @@ function render() {
       if (record) form(record);
     };
   });
-  records.querySelectorAll("[data-clear]").forEach(button => {
+  records.querySelectorAll("[data-quote]").forEach(button => {
     button.onclick = async () => {
-      if (tab !== "followups" || !canUpdate(tab)) return;
-      const record = rows.find(item => item.id === button.dataset.clear);
+      if (tab !== "followups" || !canUpdate("followups")) return;
+      const record = rows.find(item => item.id === button.dataset.quote);
       if (!record) return;
-      const isCompleted = String(record.status || "").trim().toLowerCase() === "completed";
-      const nextStatus = isCompleted ? "Pending" : "Completed";
-      const message = isCompleted ? "Reopen this follow-up as Pending?" : "Mark this follow-up Completed?";
-      if (!confirm(message)) return;
+      if (!confirm(`Move ${record.customerName || "this customer"} to Total Quotations?`)) return;
       try {
-        await db.collection("followups").doc(button.dataset.clear).update({
-          status: nextStatus,
+        const now = new Date();
+        const quoteNo = "Q-" + now.getTime();
+        await db.collection("quotations").add({
+          companyId: company, quotationNo: quoteNo, customerName: record.customerName || "",
+          phone: record.phone || "", date: todayKey(), amount: 0, status: "Draft",
+          service: record.service || record.interestedService || "", siteAddress: record.siteAddress || "",
+          location: record.location || "", sitePhotoData: record.sitePhotoData || "",
+          notes: ["Transferred from Follow-ups.", record.notes || record.remarks || ""].filter(Boolean).join(" "),
+          sourceFollowupId: record.id, createdAt: firebase.firestore.FieldValue.serverTimestamp(),
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+        await db.collection("followups").doc(record.id).delete();
+        await load();
+        alert("Customer details moved to Total Quotations as a Draft. Add quotation amount and details there.");
+      } catch (x) { alert(err(x)); }
+    };
+  });
+
+  records.querySelectorAll("[data-lost]").forEach(button => {
+    button.onclick = async () => {
+      if (tab !== "followups" || !canUpdate("followups")) return;
+      const record = rows.find(item => item.id === button.dataset.lost);
+      if (!record) return;
+      const remark = prompt("Enter reason / remark for Lost customer:");
+      if (remark === null) return;
+      if (!remark.trim()) { alert("Lost remark is required."); return; }
+      try {
+        await db.collection("lost").add({
+          ...record, companyId: company, lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(),
+          createdAt: record.createdAt || firebase.firestore.FieldValue.serverTimestamp(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(), sourceFollowupId: record.id
+        });
+        await db.collection("followups").doc(record.id).delete();
         await load();
       } catch (x) { alert(err(x)); }
     };
@@ -372,7 +399,7 @@ async function load() {
     if (thisLoad !== loadVersion || loadingTab !== tab) return;
     render();
 
-    for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["payments", "payments"]]) {
+    for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["payments", "payments"], ["lost", "lost"]]) {
       if (!canRead(collection) || !el(countId)) continue;
       if (collection === "leads") { el(countId).textContent = "0"; continue; }
       try {
