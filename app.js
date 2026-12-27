@@ -308,8 +308,8 @@ function render() {
     const statusForm = tab === "projects" && canUpdate("projects") ? `<form data-status-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:360px"><label style="display:block;margin:8px 0">Project Status<select name="status" required style="display:block;width:100%;padding:8px;margin-top:4px"><option value="Enquiry" ${record.status === "Enquiry" ? "selected" : ""}>Enquiry</option><option value="Planning" ${record.status === "Planning" ? "selected" : ""}>Planning</option><option value="In progress" ${record.status === "In progress" ? "selected" : ""}>In progress</option><option value="Completed" ${record.status === "Completed" ? "selected" : ""}>Completed</option><option value="On hold" ${record.status === "On hold" ? "selected" : ""}>On hold</option></select></label><button type="submit">Save Status</button> <button type="button" data-status-cancel="${escapeHtml(record.id)}">Cancel</button><small data-status-msg style="display:block;margin-top:6px"></small></form>` : "";
     const paymentDetailsPanel = (tab === "customers" || tab === "projects") ? `<div data-payment-details-panel="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px"><b>Payment Details</b><div data-payment-details-content>Loading…</div></div>` : "";
     const paymentForm = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<form data-payment-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Customer Payment</b><label style="display:block;margin:8px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:8px 0">Transaction Reference (optional)<input name="reference" type="text" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button> <button type="button" data-payment-cancel="${escapeHtml(record.id)}">Cancel</button><small data-payment-msg style="display:block;margin-top:6px"></small></form>` : "";
-    const nextFollowupButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Next Follow-up</button>` : "";
-    const nextFollowupForm = tab === "followups" && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark<textarea name="nextRemark" required placeholder="Enter follow-up remark" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
+    const nextFollowupButton = (tab === "followups" || tab === "quotations") && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Add Next Follow-up Date</button>` : "";
+    const nextFollowupForm = (tab === "followups" || tab === "quotations") && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark<textarea name="nextRemark" required placeholder="Enter follow-up remark" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
     const fullDetails = (tab === "followups" || tab === "customers" || tab === "projects" || tab === "quotations") ? `
       <div style="margin-top:8px;display:grid;gap:5px">
         ${tab === "projects" ? `<div><b>Customer Name:</b> ${escapeHtml(record.customerName || "—")}</div><div><b>Project Name:</b> ${escapeHtml(record.name || record.projectName || "—")}</div><div><b>Category:</b> ${escapeHtml(record.service || record.quotationType || record.category || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
@@ -391,7 +391,7 @@ function render() {
   records.querySelectorAll("[data-next-form]").forEach(form => {
     form.onsubmit = async event => {
       event.preventDefault();
-      if (tab !== "followups" || !canUpdate("followups")) return;
+      if ((tab !== "followups" && tab !== "quotations") || !canUpdate(tab)) return;
       const recordId = form.dataset.nextForm;
       const date = form.elements.nextDate.value;
       const remark = form.elements.nextRemark.value.trim();
@@ -404,16 +404,22 @@ function render() {
         const record = rows.find(item => item.id === recordId) || {};
         const oldNotes = String(record.notes || record.remarks || "").trim();
         const combinedNotes = [oldNotes, `Follow-up ${date}: ${remark}`].filter(Boolean).join("\n");
-        await db.collection("followups").doc(recordId).update({
+        const updateData = {
           dueDate: date,
           nextFollowUpDate: date,
-          notes: combinedNotes,
-          remarks: combinedNotes,
           lastFollowupRemark: remark,
           followupHistory: firebase.firestore.FieldValue.arrayUnion({ date, remark, addedAt: new Date().toISOString() }),
-          status: "Pending",
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
+        };
+        if (tab === "followups") {
+          updateData.notes = combinedNotes;
+          updateData.remarks = combinedNotes;
+          updateData.status = "Pending";
+        } else {
+          updateData.followupRemarks = combinedNotes;
+          updateData.followupStatus = "Pending";
+        }
+        await db.collection(tab).doc(recordId).update(updateData);
         await load();
         alert("Next follow-up date and remark saved.");
       } catch (error) {
