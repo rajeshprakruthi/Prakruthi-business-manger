@@ -5,15 +5,9 @@ const firebaseConfig = {
   storageBucket: "prakruthi-business-manager.firebasestorage.app",
   messagingSenderId: "122492931488",
   appId: "1:122492931488:web:9ff1c942413d624a4368c5",
-  measurementId: "G-9CK2TDZSJD"const firebaseConfig = {
-  apiKey: "AIzaSyBQo16vaPP-Ep9ny8mtk3Gcr63qm0xR-8o",
-  authDomain: "prakruthi-business-manager.firebaseapp.com",
-  projectId: "prakruthi-business-manager",
-  storageBucket: "prakruthi-business-manager.firebasestorage.app",
-  messagingSenderId: "122492931488",
-  appId: "1:122492931488:web:9ff1c942413d624a4368c5",
   measurementId: "G-9CK2TDZSJD"
 };
+
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth();
