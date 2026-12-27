@@ -839,6 +839,77 @@ async function getCompletedProjectPayments() {
   }).filter(Boolean).sort((a,b) => a.customerName.localeCompare(b.customerName));
 }
 
+async function renderMonthlySalesProjects() {
+  const panel = el("monthlySalesDetails");
+  const list = el("monthlySalesProjectList");
+  if (!panel || !list || !company) return;
+  panel.hidden = false;
+  list.textContent = "Loading completed projects…";
+  try {
+    const snapshot = await db.collection("projects").where("companyId", "==", company).get();
+    const projects = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+      .filter(project => String(project.status || "").trim().toLowerCase() === "completed")
+      .sort((a, b) => String(localDateKey(b.completedAt || b.updatedAt || b.createdAt)).localeCompare(String(localDateKey(a.completedAt || a.updatedAt || a.createdAt))));
+    if (!projects.length) {
+      list.innerHTML = '<p>No completed projects yet.</p>';
+      return;
+    }
+    const statuses = ["Enquiry", "Planning", "In progress", "Completed", "On hold"];
+    list.innerHTML = projects.map(project => {
+      const date = localDateKey(project.completedAt || project.updatedAt || project.createdAt) || todayKey();
+      const edit = canUpdate("projects") ? `<button type="button" data-monthly-edit="${escapeHtml(project.id)}">Edit</button>` : "";
+      const form = canUpdate("projects") ? `<form data-monthly-edit-form="${escapeHtml(project.id)}" hidden style="margin:10px 0;padding:12px;border:1px solid #dbe2ea;border-radius:8px;display:none;max-width:460px">
+        <label style="display:block;margin:7px 0">Customer Name<input name="customerName" required value="${escapeHtml(project.customerName || "")}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
+        <label style="display:block;margin:7px 0">Project Name<input name="name" required value="${escapeHtml(project.name || project.projectName || "")}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
+        <label style="display:block;margin:7px 0">Project Amount (₹)<input name="value" type="number" min="0" step="0.01" required value="${Number(project.value || project.amount || 0)}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
+        <label style="display:block;margin:7px 0">Project Status<select name="status" required style="display:block;width:100%;padding:8px;box-sizing:border-box">${statuses.map(status => `<option value="${status}" ${String(project.status || "") === status ? "selected" : ""}>${status}</option>`).join("")}</select></label>
+        <label style="display:block;margin:7px 0">Completion Date<input name="completedDate" type="date" value="${escapeHtml(date)}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
+        <button type="submit">Save Changes</button> <button type="button" data-monthly-cancel="${escapeHtml(project.id)}">Cancel</button><small data-monthly-msg style="display:block;margin-top:6px"></small>
+      </form>` : "";
+      return `<div class="record" style="margin:10px 0;padding:10px 0;border-bottom:1px solid #e5e7eb"><div class="record-info"><b>${escapeHtml(project.customerName || "Unknown customer")}</b><small>${escapeHtml(project.name || project.projectName || "Project")} · ₹${Number(project.value || project.amount || 0).toLocaleString("en-IN")} · Completed: ${escapeHtml(date)}</small></div><div class="record-actions">${edit}</div>${form}</div>`;
+    }).join("");
+    list.querySelectorAll("[data-monthly-edit]").forEach(button => button.onclick = () => {
+      const form = list.querySelector(`[data-monthly-edit-form="${button.dataset.monthlyEdit}"]`);
+      if (form) { form.hidden = !form.hidden; form.style.display = form.hidden ? "none" : "block"; }
+    });
+    list.querySelectorAll("[data-monthly-cancel]").forEach(button => button.onclick = () => {
+      const form = list.querySelector(`[data-monthly-edit-form="${button.dataset.monthlyCancel}"]`);
+      if (form) { form.hidden = true; form.style.display = "none"; }
+    });
+    list.querySelectorAll("[data-monthly-edit-form]").forEach(form => form.onsubmit = async event => {
+      event.preventDefault();
+      if (!canUpdate("projects")) return;
+      const id = form.dataset.monthlyEditForm;
+      const status = form.elements.status.value;
+      const completedDate = form.elements.completedDate.value || todayKey();
+      const save = form.querySelector('button[type="submit"]');
+      const msg = form.querySelector("[data-monthly-msg]");
+      save.disabled = true;
+      if (msg) msg.textContent = "Saving…";
+      try {
+        const update = {
+          customerName: form.elements.customerName.value.trim(),
+          name: form.elements.name.value.trim(),
+          value: Number(form.elements.value.value || 0),
+          status,
+          completedAt: String(status).trim().toLowerCase() === "completed" ? completedDate : null,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        await db.collection("projects").doc(id).update(update);
+        await updateMonthlySales();
+        await renderMonthlySalesProjects();
+        if (String(status).trim().toLowerCase() !== "completed") alert("Project status updated. It has moved back to Active Projects.");
+        else alert("Completed project details updated successfully.");
+      } catch (error) {
+        if (msg) msg.textContent = err(error);
+        save.disabled = false;
+      }
+    });
+  } catch (error) {
+    list.textContent = err(error);
+  }
+}
+
 async function updateMonthlySales() {
   const target = el("monthlySales");
   if (!target || !company) return;
@@ -959,6 +1030,14 @@ auth.onAuthStateChanged(async currentUser => {
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
+
+// Monthly Sales completed-project list and editor
+const monthlySalesCard = el("monthlySalesCard");
+if (monthlySalesCard) {
+  monthlySalesCard.onclick = () => renderMonthlySalesProjects();
+  monthlySalesCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); renderMonthlySalesProjects(); } };
+}
+if (el("closeMonthlySales")) el("closeMonthlySales").onclick = () => { if (el("monthlySalesDetails")) el("monthlySalesDetails").hidden = true; };
 
 // Dashboard card navigation
 const dashboardPanel = document.querySelector("#dashboard .panel");
