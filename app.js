@@ -137,7 +137,10 @@ function render() {
     const secondary = escapeHtml(record.phone || record.status || record.email || record.date || "");
     const editButton = canUpdate(tab) ? `<button type="button" data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
     const deleteButton = canDelete(tab) ? `<button type="button" data-del="${escapeHtml(record.id)}">Delete</button>` : "";
-    return `<div class="record"><div class="record-info"><b>${title}</b><small>${secondary}</small></div><div class="record-actions">${editButton} ${deleteButton}</div></div>`;
+    const completed = String(record.status || "").trim().toLowerCase() === "completed";
+    const clearButton = tab === "followups" && canUpdate(tab)
+      ? `<button type="button" data-clear="${escapeHtml(record.id)}">${completed ? "Reopen" : "Clear"}</button>` : "";
+    return `<div class="record"><div class="record-info"><b>${title}</b><small>${secondary}</small></div><div class="record-actions">${clearButton} ${editButton} ${deleteButton}</div></div>`;
   }).join("");
 
   if (tab === "payments") {
@@ -164,6 +167,25 @@ function render() {
       if (record) form(record);
     };
   });
+  records.querySelectorAll("[data-clear]").forEach(button => {
+    button.onclick = async () => {
+      if (tab !== "followups" || !canUpdate(tab)) return;
+      const record = rows.find(item => item.id === button.dataset.clear);
+      if (!record) return;
+      const isCompleted = String(record.status || "").trim().toLowerCase() === "completed";
+      const nextStatus = isCompleted ? "Pending" : "Completed";
+      const message = isCompleted ? "Reopen this follow-up as Pending?" : "Mark this follow-up Completed?";
+      if (!confirm(message)) return;
+      try {
+        await db.collection("followups").doc(button.dataset.clear).update({
+          status: nextStatus,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        await load();
+      } catch (x) { alert(err(x)); }
+    };
+  });
+
   records.querySelectorAll("[data-del]").forEach(button => {
     button.onclick = async () => {
       if (!canDelete(tab) || !confirm("Delete this record?")) return;
