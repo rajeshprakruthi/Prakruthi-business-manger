@@ -140,7 +140,13 @@ function render() {
     const completed = String(record.status || "").trim().toLowerCase() === "completed";
     const clearButton = tab === "followups" && canUpdate(tab)
       ? `<button type="button" data-clear="${escapeHtml(record.id)}">${completed ? "Reopen" : "Clear"}</button>` : "";
-    return `<div class="record"><div class="record-info"><b>${title}</b><small>${secondary}</small></div><div class="record-actions">${clearButton} ${editButton} ${deleteButton}</div></div>`;
+    return `<div class="record">
+      <div class="record-info">
+        <button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" aria-expanded="false">${title}</button>
+        <small>${secondary}</small>
+      </div>
+      <div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden>${clearButton} ${editButton} ${deleteButton}</div>
+    </div>`;
   }).join("");
 
   if (tab === "payments") {
@@ -160,6 +166,16 @@ function render() {
       if (panel) panel.innerHTML = '<h3>Customer-wise Balance Payment</h3><p>' + escapeHtml(err(e)) + '</p>';
     });
   }
+
+  records.querySelectorAll("[data-toggle-actions]").forEach(button => {
+    button.onclick = () => {
+      const actionRow = records.querySelector(`[data-actions-for="${button.dataset.toggleActions}"]`);
+      if (!actionRow) return;
+      const willOpen = actionRow.hidden;
+      actionRow.hidden = !willOpen;
+      button.setAttribute("aria-expanded", String(willOpen));
+    };
+  });
 
   records.querySelectorAll("[data-edit]").forEach(button => {
     button.onclick = () => {
