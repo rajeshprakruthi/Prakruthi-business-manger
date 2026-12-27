@@ -201,7 +201,9 @@ function render() {
     const titleKey = fields[0][0];
     const title = escapeHtml(record[titleKey] || record.customerName || "Untitled");
     const secondaryValue = tab === "followups"
-      ? (record.dueDate || record.nextFollowUpDate || "")
+      ? (record.createdAt && typeof record.createdAt.toDate === "function"
+          ? record.createdAt.toDate().toLocaleDateString("en-CA")
+          : (record.addedDate || record.createdDate || record.date || ""))
       : (record.status || record.email || record.date || "");
     const secondary = escapeHtml(secondaryValue);
     const photo = record.sitePhotoData ? `<div style="margin-top:8px"><img src="${record.sitePhotoData}" alt="Site photo" style="max-width:180px;max-height:130px;object-fit:cover;border-radius:8px"></div>` : "";
@@ -212,8 +214,19 @@ function render() {
     const clearButton = tab === "followups" && canUpdate(tab)
       ? `<button type="button" data-clear="${escapeHtml(record.id)}">${completed ? "Reopen" : "Clear"}</button>` : "";
     const viewButton = tab === "followups" ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
+    const fullDetails = tab === "followups" ? `
+      <div style="margin-top:8px;display:grid;gap:5px">
+        ${record.phone ? `<div><b>Phone:</b> ${escapeHtml(record.phone)}</div>` : ""}
+        ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
+        ${record.enquiryDate ? `<div><b>Enquiry Date:</b> ${escapeHtml(record.enquiryDate)}</div>` : ""}
+        ${record.siteAddress ? `<div><b>Site Address:</b> ${escapeHtml(record.siteAddress)}</div>` : ""}
+        ${record.dueDate || record.nextFollowUpDate ? `<div><b>Next Follow-up Date:</b> ${escapeHtml(record.dueDate || record.nextFollowUpDate)}</div>` : ""}
+        ${record.reminder ? `<div><b>Reminder:</b> ${escapeHtml(record.reminder)}</div>` : ""}
+        ${record.status ? `<div><b>Status:</b> ${escapeHtml(record.status)}</div>` : ""}
+        ${record.notes || record.remarks ? `<div><b>Remarks:</b> ${escapeHtml(record.notes || record.remarks)}</div>` : ""}
+      </div>` : "";
     const details = tab === "followups"
-      ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${locationLink}${photo}</div>`
+      ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}</div>`
       : `${locationLink}${photo}`;
     return `<div class="record" style="margin-bottom:16px;padding-bottom:6px"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:nowrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap">${secondary}</small></div><div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${editButton} ${clearButton} ${deleteButton} ${viewButton}</div>${details}</div>`;
   }).join("");
