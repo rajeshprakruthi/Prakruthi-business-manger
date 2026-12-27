@@ -301,15 +301,18 @@ function render() {
     const quoteButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-quote="${escapeHtml(record.id)}">Quote</button>` : "";
     const lostButton = (tab === "followups" || tab === "quotations") && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
-    const viewButton = (tab === "followups" || tab === "customers" || tab === "quotations") ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
-    const paymentButton = tab === "customers" && canCreate("payments") ? `<button type="button" data-payment-toggle="${escapeHtml(record.id)}">Add Payment</button>` : "";
-    const paymentDetailsButton = tab === "customers" ? `<button type="button" data-payment-details="${escapeHtml(record.id)}">Payment Details</button>` : "";
-    const paymentDetailsPanel = tab === "customers" ? `<div data-payment-details-panel="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px"><b>Payment Details</b><div data-payment-details-content>Loading…</div></div>` : "";
-    const paymentForm = tab === "customers" && canCreate("payments") ? `<form data-payment-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Customer Payment</b><label style="display:block;margin:8px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:8px 0">Transaction Reference (optional)<input name="reference" type="text" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button> <button type="button" data-payment-cancel="${escapeHtml(record.id)}">Cancel</button><small data-payment-msg style="display:block;margin-top:6px"></small></form>` : "";
+    const viewButton = (tab === "followups" || tab === "customers" || tab === "projects" || tab === "quotations") ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
+    const paymentButton = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<button type="button" data-payment-toggle="${escapeHtml(record.id)}">Add Payment</button>` : "";
+    const paymentDetailsButton = (tab === "customers" || tab === "projects") ? `<button type="button" data-payment-details="${escapeHtml(record.id)}">Payment Details</button>` : "";
+    const statusButton = tab === "projects" && canUpdate("projects") ? `<button type="button" data-status-toggle="${escapeHtml(record.id)}">Status</button>` : "";
+    const statusForm = tab === "projects" && canUpdate("projects") ? `<form data-status-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:360px"><label style="display:block;margin:8px 0">Project Status<select name="status" required style="display:block;width:100%;padding:8px;margin-top:4px"><option value="Enquiry" ${record.status === "Enquiry" ? "selected" : ""}>Enquiry</option><option value="Planning" ${record.status === "Planning" ? "selected" : ""}>Planning</option><option value="In progress" ${record.status === "In progress" ? "selected" : ""}>In progress</option><option value="Completed" ${record.status === "Completed" ? "selected" : ""}>Completed</option><option value="On hold" ${record.status === "On hold" ? "selected" : ""}>On hold</option></select></label><button type="submit">Save Status</button> <button type="button" data-status-cancel="${escapeHtml(record.id)}">Cancel</button><small data-status-msg style="display:block;margin-top:6px"></small></form>` : "";
+    const paymentDetailsPanel = (tab === "customers" || tab === "projects") ? `<div data-payment-details-panel="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px"><b>Payment Details</b><div data-payment-details-content>Loading…</div></div>` : "";
+    const paymentForm = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<form data-payment-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Customer Payment</b><label style="display:block;margin:8px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:8px 0">Transaction Reference (optional)<input name="reference" type="text" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button> <button type="button" data-payment-cancel="${escapeHtml(record.id)}">Cancel</button><small data-payment-msg style="display:block;margin-top:6px"></small></form>` : "";
     const nextFollowupButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Next Follow-up</button>` : "";
     const nextFollowupForm = tab === "followups" && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark<textarea name="nextRemark" required placeholder="Enter follow-up remark" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
     const fullDetails = (tab === "followups" || tab === "customers" || tab === "quotations") ? `
       <div style="margin-top:8px;display:grid;gap:5px">
+        ${tab === "projects" ? `<div><b>Project Name:</b> ${escapeHtml(record.name || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
         ${record.phone ? `<div><b>Phone:</b> ${escapeHtml(record.phone)}</div>` : ""}
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
         ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
@@ -331,7 +334,7 @@ function render() {
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
     const phoneLine = (tab === "followups" || tab === "customers") && record.phone ? `<div style="margin-top:4px;font-size:13px;color:#64748b">${escapeHtml(record.phone)}</div>` : "";
-    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${viewButton} ${paymentButton} ${paymentDetailsButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton}</div>${paymentForm}${paymentDetailsPanel}${nextFollowupForm}${details}</div>`;
+    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${viewButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}${details}</div>`;
   }).join("");
 
   if (tab === "payments") {
@@ -408,6 +411,42 @@ function render() {
 
 
 
+  records.querySelectorAll("[data-status-toggle]").forEach(button => {
+    button.onclick = () => {
+      const form = records.querySelector(`[data-status-form="${button.dataset.statusToggle}"]`);
+      if (form) form.hidden = !form.hidden;
+    };
+  });
+  records.querySelectorAll("[data-status-cancel]").forEach(button => {
+    button.onclick = () => {
+      const form = records.querySelector(`[data-status-form="${button.dataset.statusCancel}"]`);
+      if (form) form.hidden = true;
+    };
+  });
+  records.querySelectorAll("[data-status-form]").forEach(form => {
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (tab !== "projects" || !canUpdate("projects")) return;
+      const projectId = form.dataset.statusForm;
+      const status = form.elements.status.value;
+      const msg = form.querySelector("[data-status-msg]");
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      if (msg) msg.textContent = "Saving status…";
+      try {
+        await db.collection("projects").doc(projectId).update({
+          status,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        await load();
+        alert("Project status updated successfully.");
+      } catch (error) {
+        if (msg) msg.textContent = err(error);
+        submit.disabled = false;
+      }
+    };
+  });
+
   records.querySelectorAll("[data-payment-details]").forEach(button => {
     button.onclick = async () => {
       const customer = rows.find(item => item.id === button.dataset.paymentDetails);
@@ -425,7 +464,7 @@ function render() {
         const customerName = String(customer.name || customer.customerName || "").trim().toLowerCase();
         const payments = paymentSnap.docs.map(doc => ({id:doc.id,...doc.data()})).filter(p =>
           (p.customerId && p.customerId === customer.id) ||
-          (!p.customerId && String(p.customerName || "").trim().toLowerCase() === customerName)
+          String(p.customerName || "").trim().toLowerCase() === customerName
         ).sort((a,b) => String(a.date || "").localeCompare(String(b.date || "")));
         const projects = projectSnap.docs.map(doc => doc.data()).filter(p =>
           (p.customerId && p.customerId === customer.id) ||
@@ -462,7 +501,7 @@ function render() {
   records.querySelectorAll("[data-payment-form]").forEach(form => {
     form.onsubmit = async event => {
       event.preventDefault();
-      if (tab !== "customers" || !canCreate("payments")) return;
+      if ((tab !== "customers" && tab !== "projects") || !canCreate("payments")) return;
       const customer = rows.find(item => item.id === form.dataset.paymentForm);
       if (!customer) return;
       const amount = Number(form.elements.amount.value || 0);
@@ -478,6 +517,8 @@ function render() {
           companyId: company,
           customerName: customer.name || customer.customerName || "",
           customerId: customer.id,
+          projectId: tab === "projects" ? customer.id : "",
+          projectName: tab === "projects" ? (customer.name || "") : "",
           phone: customer.phone || "",
           amount, date, method,
           reference: form.elements.reference.value.trim(),
