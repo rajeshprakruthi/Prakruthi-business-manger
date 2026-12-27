@@ -450,8 +450,12 @@ function render() {
       try {
         await db.collection("projects").doc(projectId).update({
           status,
+          completedAt: String(status).trim().toLowerCase() === "completed"
+            ? firebase.firestore.FieldValue.serverTimestamp()
+            : null,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+        updateMonthlySales();
         await load();
         alert("Project status updated successfully.");
       } catch (error) {
@@ -835,6 +839,25 @@ async function getCompletedProjectPayments() {
   }).filter(Boolean).sort((a,b) => a.customerName.localeCompare(b.customerName));
 }
 
+async function updateMonthlySales() {
+  const target = el("monthlySales");
+  if (!target || !company) return;
+  try {
+    const snapshot = await db.collection("projects").where("companyId", "==", company).get();
+    const month = todayKey().slice(0, 7);
+    const total = snapshot.docs.reduce((sum, doc) => {
+      const project = doc.data();
+      if (String(project.status || "").trim().toLowerCase() !== "completed") return sum;
+      const completionDate = localDateKey(project.completedAt || project.updatedAt || project.createdAt);
+      if (!completionDate || completionDate.slice(0, 7) !== month) return sum;
+      return sum + Number(project.value || project.amount || 0);
+    }, 0);
+    target.textContent = "₹" + total.toLocaleString("en-IN");
+  } catch (error) {
+    target.textContent = "–";
+  }
+}
+
 async function load() {
   if (!user || !profile || !canRead(tab)) return;
   const thisLoad = ++loadVersion;
@@ -846,6 +869,9 @@ async function load() {
     const snapshot = await db.collection(loadingTab).where("companyId", "==", company).limit(100).get();
     if (thisLoad !== loadVersion || loadingTab !== tab) return;
     rows = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    if (loadingTab === "projects") {
+      rows = rows.filter(record => String(record.status || "").trim().toLowerCase() !== "completed");
+    }
     if (loadingTab === "followups" && onlyRecent) {
       rows = rows.filter(record => {
         const status = String(record.status || "").trim().toLowerCase();
@@ -878,6 +904,10 @@ async function load() {
             return (due === yesterdayKey() || due === todayKey()) && status !== "completed";
           }).length;
           el(countId).textContent = todayCount;
+        } else if (collection === "projects") {
+          el(countId).textContent = countSnapshot.docs.filter(doc =>
+            String(doc.data().status || "").trim().toLowerCase() !== "completed"
+          ).length;
         } else {
           el(countId).textContent = countSnapshot.size;
         }
@@ -917,6 +947,7 @@ auth.onAuthStateChanged(async currentUser => {
       throw new Error("Your account is inactive or has no valid Prakruthi role. Contact Admin.");
     }
     updateDashboard();
+    updateMonthlySales();
     await load();
   } catch (e) {
     showMessage(err(e));
