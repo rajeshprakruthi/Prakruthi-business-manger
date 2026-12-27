@@ -17,7 +17,7 @@ const OWNER_UID = "qZUESmQWLgbd59F4FWot2jVpVFG2";
 
 const defs = {
   leads: { title: "New Leads", hint: "Add a new enquiry; it will move automatically to Follow-up Customers", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["enquiryDate", "Enquiry date", "date", 1], ["service", "Interested service", "text", 1], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date", 1], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
-  customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["address", "Address", "textarea"], ["service", "Interested service", "text"], ["notes", "Notes", "textarea"]] },
+  customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["service", "Interested service", "text"], ["enquiryDate", "Enquiry date", "date"], ["address", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["sitePhotoData", "Site photo (one photo)", "photo"], ["quotationNo", "Quotation number", "text"], ["quotationAmount", "Quotation amount (INR)", "number"], ["quotationDate", "Quotation date", "date"], ["quotationStatus", "Quotation status", "text"], ["followupStatus", "Follow-up status", "text"], ["followupRemarks", "Follow-up remarks", "textarea"], ["notes", "Notes", "textarea"]] },
   followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["dueDate", "Next follow-up date", "date", 1], ["reminder", "Reminder", "datetime-local"], ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]], ["notes", "Remarks", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   projects: { title: "Projects", hint: "Track project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["siteAddress", "Site address", "textarea"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
   quotations: { title: "Quotations", hint: "Quotation register", fields: [["quotationNo", "Quotation number", "text", 1], ["customerName", "Customer name", "text", 1], ["date", "Date", "date", 1], ["amount", "Amount (INR)", "number", 1], ["status", "Status", "select", 1, ["Draft", "Sent", "Approved", "Rejected"]], ["quotationPdfLink", "Google Drive PDF link", "url"], ["notes", "Quotation details / Notes", "textarea"]] },
@@ -223,11 +223,14 @@ function render() {
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
         ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
         ${record.enquiryDate ? `<div><b>Enquiry Date:</b> ${escapeHtml(record.enquiryDate)}</div>` : ""}
-        ${record.address || record.siteAddress ? `<div><b>Address:</b> ${escapeHtml(record.address || record.siteAddress)}</div>` : ""}
+        ${record.address || record.siteAddress ? `<div><b>Site Address:</b> ${escapeHtml(record.address || record.siteAddress)}</div>` : ""}
         ${record.dueDate || record.nextFollowUpDate ? `<div><b>Next Follow-up Date:</b> ${escapeHtml(record.dueDate || record.nextFollowUpDate)}</div>` : ""}
         ${record.reminder ? `<div><b>Reminder:</b> ${escapeHtml(record.reminder)}</div>` : ""}
-        ${record.status || record.followupStatus ? `<div><b>Status:</b> ${escapeHtml(record.status || record.followupStatus)}</div>` : ""}
-        ${record.notes || record.remarks ? `<div><b>Remarks:</b> ${escapeHtml(record.notes || record.remarks)}</div>` : ""}
+        ${record.status || record.followupStatus ? `<div><b>Follow-up Status:</b> ${escapeHtml(record.followupStatus || record.status)}</div>` : ""}
+        ${record.followupRemarks || record.notes || record.remarks ? `<div><b>Remarks:</b> ${escapeHtml(record.followupRemarks || record.notes || record.remarks)}</div>` : ""}
+        ${record.quotationNo ? `<div><b>Quotation No:</b> ${escapeHtml(record.quotationNo)}</div>` : ""}
+        ${record.quotationAmount != null ? `<div><b>Quotation Amount:</b> ₹${Number(record.quotationAmount || 0).toLocaleString("en-IN")}</div>` : ""}
+        ${record.quotationStatus ? `<div><b>Quotation Status:</b> ${escapeHtml(record.quotationStatus)}</div>` : ""}
       </div>` : "";
     const details = (tab === "followups" || tab === "customers")
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}</div>`
@@ -312,20 +315,34 @@ function render() {
       if (!record) return;
       if (!confirm(`Convert ${record.customerName || "this quotation customer"} to Customers?`)) return;
       try {
+        const { id: sourceQuotationId, ...sourceData } = record;
         await db.collection("customers").add({
-          companyId: company, name: record.customerName || record.name || "", customerName: record.customerName || record.name || "",
-          phone: record.phone || "", email: record.email || "", address: record.siteAddress || record.address || "",
+          ...sourceData,
+          companyId: company,
+          name: record.customerName || record.name || "",
+          customerName: record.customerName || record.name || "",
+          phone: record.phone || "", email: record.email || "",
+          address: record.siteAddress || record.address || "",
           siteAddress: record.siteAddress || record.address || "",
-          service: record.service || record.interestedService || "", interestedService: record.interestedService || record.service || "",
-          notes: record.notes || record.quotationDetails || record.followupRemarks || "",
-          location: record.location || "", sitePhotoData: record.sitePhotoData || "", quotationNo: record.quotationNo || "",
-          quotationAmount: Number(record.amount || 0), quotationDate: record.date || "", quotationStatus: record.status || "",
+          service: record.service || record.interestedService || "",
+          interestedService: record.interestedService || record.service || "",
+          notes: record.notes || record.quotationDetails || record.followupRemarks || record.remarks || "",
+          location: record.location || "", sitePhotoData: record.sitePhotoData || "",
+          quotationNo: record.quotationNo || "",
+          quotationAmount: Number(record.amount != null ? record.amount : record.quotationAmount || 0),
+          quotationDate: record.date || record.quotationDate || "",
+          quotationStatus: record.status || record.quotationStatus || "",
           enquiryDate: record.enquiryDate || record.addedDate || record.createdDate || "",
-          dueDate: record.dueDate || record.nextFollowUpDate || "", nextFollowUpDate: record.nextFollowUpDate || record.dueDate || "",
-          reminder: record.reminder || "", followupStatus: record.followupStatus || "", followupRemarks: record.followupRemarks || "",
-          sourceFollowupId: record.sourceFollowupId || "", sourceLeadId: record.sourceLeadId || "",
-          createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          sourceQuotationId: record.id
+          dueDate: record.dueDate || record.nextFollowUpDate || "",
+          nextFollowUpDate: record.nextFollowUpDate || record.dueDate || "",
+          reminder: record.reminder || "",
+          followupStatus: record.followupStatus || record.status || "",
+          followupRemarks: record.followupRemarks || record.notes || record.remarks || "",
+          sourceFollowupId: record.sourceFollowupId || "",
+          sourceLeadId: record.sourceLeadId || "",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          sourceQuotationId
         });
         await db.collection("quotations").doc(record.id).delete();
         await load();
