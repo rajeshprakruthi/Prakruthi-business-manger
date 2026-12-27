@@ -213,7 +213,8 @@ function render() {
     const editButton = canUpdate(tab) ? `<button type="button" data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
     const deleteButton = canDelete(tab) ? `<button type="button" data-del="${escapeHtml(record.id)}">Delete</button>` : "";
     const quoteButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-quote="${escapeHtml(record.id)}">Quote</button>` : "";
-    const lostButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
+    const lostButton = (tab === "followups" || tab === "quotations") && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
+    const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
     const viewButton = tab === "followups" ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
     const fullDetails = tab === "followups" ? `
       <div style="margin-top:8px;display:grid;gap:5px">
@@ -229,7 +230,7 @@ function render() {
     const details = tab === "followups"
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
-    return `<div class="record" style="margin-bottom:16px;padding-bottom:6px"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:nowrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap">${secondary}</small></div><div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${editButton} ${deleteButton} ${viewButton} ${quoteButton} ${lostButton}</div>${details}</div>`;
+    return `<div class="record" style="margin-bottom:16px;padding-bottom:6px"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:nowrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap">${secondary}</small></div><div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${editButton} ${deleteButton} ${viewButton} ${quoteButton} ${lostButton} ${convertButton}</div>${details}</div>`;
   }).join("");
 
   if (tab === "payments") {
@@ -297,9 +298,33 @@ function render() {
     };
   });
 
+  records.querySelectorAll("[data-convert]").forEach(button => {
+    button.onclick = async () => {
+      if (tab !== "quotations" || !canUpdate("quotations")) return;
+      const record = rows.find(item => item.id === button.dataset.convert);
+      if (!record) return;
+      if (!confirm(`Convert ${record.customerName || "this quotation customer"} to Customers?`)) return;
+      try {
+        await db.collection("customers").add({
+          companyId: company, name: record.customerName || record.name || "", customerName: record.customerName || record.name || "",
+          phone: record.phone || "", email: record.email || "", address: record.siteAddress || record.address || "",
+          service: record.service || record.interestedService || "", notes: record.notes || record.quotationDetails || "",
+          location: record.location || "", sitePhotoData: record.sitePhotoData || "", quotationNo: record.quotationNo || "",
+          quotationAmount: Number(record.amount || 0), quotationDate: record.date || "", quotationStatus: record.status || "",
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          sourceQuotationId: record.id
+        });
+        await db.collection("quotations").doc(record.id).delete();
+        await load();
+        alert("Customer converted successfully. All available details were transferred to Customers.");
+      } catch (x) { alert(err(x)); }
+    };
+  });
+
   records.querySelectorAll("[data-lost]").forEach(button => {
     button.onclick = async () => {
-      if (tab !== "followups" || !canUpdate("followups")) return;
+      if ((tab !== "followups" && tab !== "quotations") || !canUpdate(tab)) return;
+      const sourceTab = tab;
       const record = rows.find(item => item.id === button.dataset.lost);
       if (!record) return;
       const remark = prompt("Enter reason / remark for Lost customer:");
@@ -307,12 +332,14 @@ function render() {
       if (!remark.trim()) { alert("Lost remark is required."); return; }
       try {
         await db.collection("lost").add({
-          ...record, companyId: company, lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(),
-          createdAt: record.createdAt || firebase.firestore.FieldValue.serverTimestamp(),
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp(), sourceFollowupId: record.id
+          ...record, companyId: company, customerName: record.customerName || record.name || "", phone: record.phone || "",
+          service: record.service || record.interestedService || "", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(),
+          createdAt: record.createdAt || firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+          sourceRecordId: record.id, sourceCollection: sourceTab
         });
-        await db.collection("followups").doc(record.id).delete();
+        await db.collection(sourceTab).doc(record.id).delete();
         await load();
+        alert("Customer moved to Lost with the remark.");
       } catch (x) { alert(err(x)); }
     };
   });
@@ -399,7 +426,7 @@ async function load() {
     if (thisLoad !== loadVersion || loadingTab !== tab) return;
     render();
 
-    for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["payments", "payments"], ["lost", "lost"]]) {
+    for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["quotations", "quotations"], ["payments", "payments"], ["lost", "lost"]]) {
       if (!canRead(collection) || !el(countId)) continue;
       if (collection === "leads") { el(countId).textContent = "0"; continue; }
       try {
