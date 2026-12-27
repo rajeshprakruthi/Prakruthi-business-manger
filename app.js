@@ -199,13 +199,13 @@ function render() {
     ? [...rows].sort((a, b) => String(a.dueDate || a.nextFollowUpDate || "").localeCompare(String(b.dueDate || b.nextFollowUpDate || "")))
     : rows;
   records.innerHTML = displayRows.map(record => {
-    const titleKey = fields[0][0];
-    const title = escapeHtml(record[titleKey] || record.customerName || "Untitled");
+    const titleKey = tab === "quotations" ? "customerName" : fields[0][0];
+    const title = escapeHtml(record[titleKey] || (tab === "quotations" ? record.quotationNo : record.customerName) || "Untitled");
     const secondaryValue = tab === "followups"
       ? (record.createdAt && typeof record.createdAt.toDate === "function"
           ? record.createdAt.toDate().toLocaleDateString("en-CA")
           : (record.addedDate || record.createdDate || record.date || ""))
-      : (record.status || record.email || record.date || "");
+      : (tab === "quotations" ? (record.status || "") : (record.status || record.email || record.date || ""));
     const secondary = escapeHtml(secondaryValue);
     const photo = record.sitePhotoData ? `<div style="margin-top:8px"><img src="${record.sitePhotoData}" alt="Site photo" style="max-width:180px;max-height:130px;object-fit:cover;border-radius:8px"></div>` : "";
     const locationLink = record.location ? `<div style="margin-top:7px"><a href="${escapeHtml(/^https?:\/\//i.test(record.location) ? record.location : `https://www.google.com/maps?q=${encodeURIComponent(record.location)}`)}" target="_blank" rel="noopener">📍 View customer location</a></div>` : "";
