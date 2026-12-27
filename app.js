@@ -188,32 +188,6 @@ function compressPhoto(file) {
   });
 }
 
-
-function quotationEditor(record) {
-  const categories = ["CCTV", "Electrical", "Switches / Lighting", "Home Theater", "Automation"];
-  const existingItems = Array.isArray(record.quotationItems) ? record.quotationItems : [];
-  const selected = existingItems.length
-    ? existingItems.map(item => item.category)
-    : String(record.quotationType || "").split(",").map(x => x.trim()).filter(Boolean);
-  const amounts = {};
-  existingItems.forEach(item => { amounts[item.category] = Number(item.amount || 0); });
-  if (!existingItems.length && selected.length === 1) amounts[selected[0]] = Number(record.amount || 0);
-  const allSelected = categories.every(category => selected.includes(category));
-  return `<div><b>Quotation Categories:</b> ${escapeHtml(selected.length ? selected.join(", ") : "Not selected")}</div>
-    <form data-quotation-details="${escapeHtml(record.id)}" style="margin-top:10px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:460px">
-      <label style="display:flex;gap:8px;align-items:center;margin-bottom:8px;font-weight:700"><input type="checkbox" data-all-categories ${allSelected ? "checked" : ""}> All (Select all categories)</label>
-      ${categories.map(category => {
-        const checked = selected.includes(category);
-        return `<div style="padding:8px 0;border-top:1px solid #edf0f4">
-          <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="quotationCategory" value="${escapeHtml(category)}" ${checked ? "checked" : ""}> ${escapeHtml(category)}</label>
-          <label style="display:block;margin:6px 0 0 26px">Amount (₹)<input name="categoryAmount" data-category-amount="${escapeHtml(category)}" type="number" min="0" step="0.01" value="${amounts[category] == null ? "" : amounts[category]}" ${checked ? "required" : "disabled"} style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label>
-        </div>`;
-      }).join("")}
-      <div style="margin-top:10px;font-weight:700">Grand Total: ₹<span data-quotation-total>${Number(record.amount || 0).toLocaleString("en-IN")}</span></div>
-      <button type="submit" style="margin-top:10px">Save Quotation</button><small data-quotation-msg style="display:block;margin-top:6px"></small>
-    </form>`;
-}
-
 function render() {
   const records = el("records");
   if (!records) return;
@@ -262,7 +236,7 @@ function render() {
         ${record.quotationDate || record.date ? `<div><b>Quotation Date:</b> ${escapeHtml(record.quotationDate || record.date)}</div>` : ""}
         ${record.quotationStatus || record.status ? `<div><b>Quotation Status:</b> ${escapeHtml(record.quotationStatus || record.status)}</div>` : ""}
         ${record.quotationPdfLink ? `<div><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View Quotation PDF</a></div>` : ""}
-        ${tab === "quotations" ? quotationEditor(record) : ""}
+        ${tab === "quotations" ? `<div><b>Quotation Category:</b> ${escapeHtml(record.quotationType || "Not selected")}</div><form data-quotation-details="${escapeHtml(record.id)}" style="margin-top:10px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:460px"><label style="display:block;margin-bottom:8px">Quotation for<select name="quotationType" required style="display:block;width:100%;margin-top:4px;padding:9px"><option value="">Select service</option>${["CCTV", "Electrical", "Switches / Lighting", "Home Theater", "Automation"].map(x => `<option value="${x}" ${record.quotationType === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label style="display:block;margin-bottom:8px">Quotation Amount (₹)<input name="amount" type="number" min="0" step="0.01" required value="${Number(record.amount || 0)}" style="display:block;width:100%;margin-top:4px;padding:9px;box-sizing:border-box"></label><button type="submit">Save Quotation</button><small data-quotation-msg style="display:block;margin-top:6px"></small></form>` : ""}
       </div>` : "";
     const details = (tab === "followups" || tab === "customers" || tab === "quotations")
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
@@ -344,66 +318,20 @@ function render() {
   });
 
   records.querySelectorAll("[data-quotation-details]").forEach(form => {
-    const categoryBoxes = [...form.querySelectorAll('input[name="quotationCategory"]')];
-    const allBox = form.querySelector("[data-all-categories]");
-    const totalEl = form.querySelector("[data-quotation-total]");
-    const syncCategories = () => {
-      const allChecked = categoryBoxes.every(box => box.checked);
-      if (allBox) allBox.checked = allChecked;
-      categoryBoxes.forEach(box => {
-        const amountInput = form.querySelector(`[data-category-amount="${CSS.escape(box.value)}"]`);
-        if (amountInput) {
-          amountInput.disabled = !box.checked;
-          amountInput.required = box.checked;
-        }
-      });
-      updateTotal();
-    };
-    const updateTotal = () => {
-      const total = categoryBoxes.filter(box => box.checked).reduce((sum, box) => {
-        const input = form.querySelector(`[data-category-amount="${CSS.escape(box.value)}"]`);
-        return sum + Number(input && input.value || 0);
-      }, 0);
-      if (totalEl) totalEl.textContent = total.toLocaleString("en-IN");
-    };
-    categoryBoxes.forEach(box => {
-      box.addEventListener("change", syncCategories);
-      const input = form.querySelector(`[data-category-amount="${CSS.escape(box.value)}"]`);
-      if (input) input.addEventListener("input", updateTotal);
-    });
-    if (allBox) allBox.addEventListener("change", () => {
-      categoryBoxes.forEach(box => { box.checked = allBox.checked; });
-      syncCategories();
-    });
-    syncCategories();
-
     form.onsubmit = async event => {
       event.preventDefault();
       if (tab !== "quotations" || !canUpdate("quotations")) return;
       const recordId = form.dataset.quotationDetails;
-      const selectedBoxes = categoryBoxes.filter(box => box.checked);
+      const quotationType = form.elements.quotationType.value;
+      const amount = Number(form.elements.amount.value || 0);
       const msg = form.querySelector("[data-quotation-msg]");
-      if (!selectedBoxes.length) { if (msg) msg.textContent = "Please select at least one category."; return; }
-      const quotationItems = selectedBoxes.map(box => {
-        const amountInput = form.querySelector(`[data-category-amount="${CSS.escape(box.value)}"]`);
-        return { category: box.value, amount: Number(amountInput.value || 0) };
-      });
-      if (quotationItems.some(item => !Number.isFinite(item.amount) || item.amount < 0)) {
-        if (msg) msg.textContent = "Enter a valid amount for every selected category.";
-        return;
-      }
-      const amount = quotationItems.reduce((sum, item) => sum + item.amount, 0);
-      const quotationTypes = quotationItems.map(item => item.category);
-      const quotationType = quotationTypes.join(", ");
+      if (!quotationType) { if (msg) msg.textContent = "Please select a quotation category."; return; }
       const submit = form.querySelector('button[type="submit"]');
       submit.disabled = true;
       if (msg) msg.textContent = "Saving…";
       try {
-        await db.collection("quotations").doc(recordId).update({
-          quotationType, quotationTypes, quotationItems, amount,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        if (msg) msg.textContent = "Quotation categories and amounts saved.";
+        await db.collection("quotations").doc(recordId).update({ quotationType, amount, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        if (msg) msg.textContent = "Quotation category and amount saved.";
         await load();
       } catch (error) {
         if (msg) msg.textContent = err(error);
@@ -464,22 +392,29 @@ function render() {
       if (!confirm(`Convert ${record.customerName || "this quotation customer"} to Customers?`)) return;
       try {
         const { id: sourceQuotationId, ...sourceData } = record;
-        await db.collection("customers").add({
+        const now = firebase.firestore.FieldValue.serverTimestamp();
+        const customerRef = db.collection("customers").doc();
+        const projectRef = db.collection("projects").doc();
+        const customerName = record.customerName || record.name || "";
+        const totalAmount = Number(record.amount != null ? record.amount : record.quotationAmount || 0);
+        const service = record.service || record.interestedService || record.quotationType || record.category || "";
+        const siteAddress = record.siteAddress || record.address || "";
+        const notes = record.notes || record.quotationDetails || record.followupRemarks || record.remarks || "";
+
+        const customerData = {
           ...sourceData,
           companyId: company,
-          name: record.customerName || record.name || "",
-          customerName: record.customerName || record.name || "",
+          name: customerName, customerName,
           phone: record.phone || "", email: record.email || "",
-          address: record.siteAddress || record.address || "",
-          siteAddress: record.siteAddress || record.address || "",
-          service: record.service || record.interestedService || "",
-          interestedService: record.interestedService || record.service || "",
-          notes: record.notes || record.quotationDetails || record.followupRemarks || record.remarks || "",
+          address: siteAddress, siteAddress,
+          service, interestedService: service,
+          notes,
           location: record.location || "", sitePhotoData: record.sitePhotoData || "",
           quotationType: record.quotationType || record.category || "",
+          quotationTypes: record.quotationTypes || [],
+          quotationItems: record.quotationItems || [],
           quotationNo: record.quotationNo || "",
-          quotationAmount: Number(record.amount != null ? record.amount : record.quotationAmount || 0),
-          amount: Number(record.amount != null ? record.amount : record.quotationAmount || 0),
+          quotationAmount: totalAmount, amount: totalAmount,
           quotationDate: record.date || record.quotationDate || "",
           quotationStatus: record.status || record.quotationStatus || "",
           enquiryDate: record.enquiryDate || record.addedDate || record.createdDate || "",
@@ -487,16 +422,43 @@ function render() {
           nextFollowUpDate: record.nextFollowUpDate || record.dueDate || "",
           reminder: record.reminder || "",
           followupStatus: record.followupStatus || record.status || "",
-          followupRemarks: record.followupRemarks || record.notes || record.remarks || "",
+          followupRemarks: record.followupRemarks || notes,
           sourceFollowupId: record.sourceFollowupId || "",
           sourceLeadId: record.sourceLeadId || "",
-          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          sourceQuotationId
-        });
-        await db.collection("quotations").doc(record.id).delete();
+          createdAt: now, updatedAt: now, sourceQuotationId
+        };
+
+        const projectData = {
+          ...sourceData,
+          companyId: company,
+          name: record.projectName || service || `Project - ${customerName}`,
+          customerName,
+          customerId: customerRef.id,
+          phone: record.phone || "", email: record.email || "",
+          siteAddress, address: siteAddress,
+          location: record.location || "", sitePhotoData: record.sitePhotoData || "",
+          service, interestedService: service,
+          quotationNo: record.quotationNo || "",
+          quotationType: record.quotationType || record.category || "",
+          quotationTypes: record.quotationTypes || [],
+          quotationItems: record.quotationItems || [],
+          quotationAmount: totalAmount, value: totalAmount,
+          quotationDate: record.date || record.quotationDate || "",
+          quotationStatus: record.status || record.quotationStatus || "",
+          startDate: todayKey(),
+          status: "Planning",
+          notes,
+          sourceQuotationId,
+          createdAt: now, updatedAt: now
+        };
+
+        const batch = db.batch();
+        batch.set(customerRef, customerData);
+        batch.set(projectRef, projectData);
+        batch.delete(db.collection("quotations").doc(sourceQuotationId));
+        await batch.commit();
         await load();
-        alert("Customer converted successfully. All available details were transferred to Customers.");
+        alert("Success! Full customer details added to Customers and a new project created in Active Projects.");
       } catch (x) { alert(err(x)); }
     };
   });
