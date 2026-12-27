@@ -15,8 +15,9 @@ const company = "prakruthi";
 const OWNER_UID = "qZUESmQWLgbd59F4FWot2jVpVFG2";
 
 const defs = {
+  leads: { title: "New Leads", hint: "Add a new enquiry; it will move automatically to Follow-up Customers", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["enquiryDate", "Enquiry date", "date", 1], ["service", "Interested service", "text", 1], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date", 1], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["address", "Address", "textarea"], ["service", "Interested service", "text"], ["notes", "Notes", "textarea"]] },
-  followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["dueDate", "Next follow-up date", "date", 1], ["reminder", "Reminder", "datetime-local"], ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]], ["notes", "Remarks", "textarea"]] },
+  followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["dueDate", "Next follow-up date", "date", 1], ["reminder", "Reminder", "datetime-local"], ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]], ["notes", "Remarks", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   projects: { title: "Projects", hint: "Track project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["siteAddress", "Site address", "textarea"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
   quotations: { title: "Quotations", hint: "Quotation register", fields: [["quotationNo", "Quotation number", "text", 1], ["customerName", "Customer name", "text", 1], ["date", "Date", "date", 1], ["amount", "Amount (INR)", "number", 1], ["status", "Status", "select", 1, ["Draft", "Sent", "Approved", "Rejected"]], ["notes", "Notes", "textarea"]] },
   payments: { title: "Payments", hint: "Record received payments", fields: [["customerName", "Customer name", "text", 1], ["projectName", "Project name", "text"], ["amount", "Amount received (INR)", "number", 1], ["date", "Payment date", "date", 1], ["method", "Method", "select", 0, ["UPI", "Bank transfer", "Cash", "Cheque", "Other"]], ["reference", "Transaction reference", "text"]] }
@@ -35,11 +36,11 @@ function err(e) {
 function role() { return user && user.uid === OWNER_UID ? "admin" : (profile && profile.role) || ""; }
 function isAdmin() { return role() === "admin"; }
 function isManager() { return isAdmin() || role() === "manager"; }
-function canRead(c) { return isManager() || (role() === "staff" && ["customers", "followups", "projects"].includes(c)); }
+function canRead(c) { return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads"].includes(c)); }
 function canCreate(c) {
   if (isAdmin()) return true;
-  if (role() === "manager") return ["customers", "followups", "projects", "quotations"].includes(c);
-  return role() === "staff" && c === "followups";
+  if (role() === "manager") return ["customers", "followups", "projects", "quotations", "leads"].includes(c);
+  return role() === "staff" && ["followups", "leads"].includes(c);
 }
 function canUpdate(c) { return canCreate(c); }
 function canDelete(c) { return isAdmin() || (role() === "manager" && c !== "payments"); }
@@ -94,13 +95,33 @@ function form(record) {
   el("fields").innerHTML = defs[tab].fields.map(([key, label, type, required, options]) => {
     const value = r[key] == null ? "" : r[key];
     let control;
-    if (type === "textarea") control = `<textarea id="f_${key}" ${required ? "required" : ""}>${escapeHtml(value)}</textarea>`;
+    if (type === "location") control = `<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="f_${key}" type="text" value="${escapeHtml(value)}" placeholder="GPS coordinates or Google Maps link" style="flex:1;min-width:180px"><button type="button" id="getLocation" class="secondary">Use current location</button></div><small>Allow location access when your browser asks.</small>`;
+    else if (type === "photo") control = `<input id="f_${key}" type="file" accept="image/*"><small>Only one photo. It will be compressed before saving.</small>${value ? `<div><img src="${value}" alt="Site photo" style="max-width:150px;max-height:110px;margin-top:8px;border-radius:8px"></div>` : ""}`;
+    else if (type === "textarea") control = `<textarea id="f_${key}" ${required ? "required" : ""}>${escapeHtml(value)}</textarea>`;
     else if (type === "select") control = `<select id="f_${key}" ${required ? "required" : ""}><option value="">Choose…</option>${options.map(option => `<option value="${escapeHtml(option)}" ${value === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`;
     else control = `<input id="f_${key}" type="${type}" value="${escapeHtml(value)}" ${required ? "required" : ""}>`;
     return `<label>${escapeHtml(label)}${control}</label>`;
   }).join("");
   el("recordform").dataset.id = r.id || "";
   el("recordform").hidden = false;
+  const locationButton = el("getLocation");
+  if (locationButton) locationButton.onclick = () => {
+    const target = el("f_location");
+    if (!navigator.geolocation) { alert("Location is not supported by this browser."); return; }
+    locationButton.disabled = true;
+    locationButton.textContent = "Getting location…";
+    navigator.geolocation.getCurrentPosition(position => {
+      const lat = position.coords.latitude;
+      const lng = position.coords.longitude;
+      target.value = `https://www.google.com/maps?q=${lat},${lng}`;
+      locationButton.disabled = false;
+      locationButton.textContent = "Use current location";
+    }, error => {
+      alert(error.message || "Could not get location. Please allow location access.");
+      locationButton.disabled = false;
+      locationButton.textContent = "Use current location";
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  };
   if (el("formmsg")) el("formmsg").textContent = "";
 }
 
@@ -110,18 +131,59 @@ if (el("recordform")) {
     const id = el("recordform").dataset.id;
     if (id ? !canUpdate(tab) : !canCreate(tab)) { el("formmsg").textContent = "You do not have permission to save this record."; return; }
     const data = { companyId: company, updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
-    defs[tab].fields.forEach(([key, , type]) => {
+    for (const [key, , type] of defs[tab].fields) {
       const input = el("f_" + key);
-      const value = input ? input.value.trim() : "";
-      data[key] = type === "number" ? (value ? Number(value) : 0) : value;
-    });
+      if (type === "photo") {
+        data[key] = input && input.files && input.files[0] ? await compressPhoto(input.files[0]) : (id && rows.find(r => r.id === id) ? (rows.find(r => r.id === id)[key] || "") : "");
+      } else {
+        const value = input ? input.value.trim() : "";
+        data[key] = type === "number" ? (value ? Number(value) : 0) : value;
+      }
+    }
     try {
-      if (id) await coll().doc(id).update(data);
+      if (tab === "leads") {
+        data.status = "Pending";
+        data.notes = "New lead transferred automatically";
+        data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+        await db.collection("followups").add(data);
+        el("formmsg").textContent = "Lead added to Follow-up Customers.";
+      } else if (id) await coll().doc(id).update(data);
       else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); await coll().add(data); }
       el("recordform").hidden = true;
       await load();
     } catch (x) { el("formmsg").textContent = err(x); }
   };
+}
+
+function compressPhoto(file) {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith("image/")) return reject(new Error("Please choose an image file."));
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Could not read the selected photo."));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Could not open the selected photo."));
+      img.onload = () => {
+        const maxSide = 1100;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        let quality = 0.72;
+        let result = canvas.toDataURL("image/jpeg", quality);
+        while (result.length > 390000 && quality > 0.35) {
+          quality -= 0.08;
+          result = canvas.toDataURL("image/jpeg", quality);
+        }
+        if (result.length > 390000) return reject(new Error("Photo is too large even after compression. Please choose a smaller photo."));
+        resolve(result);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 function render() {
@@ -139,12 +201,14 @@ function render() {
       ? (record.dueDate || record.nextFollowUpDate || "")
       : (record.status || record.email || record.date || "");
     const secondary = escapeHtml(secondaryValue);
+    const photo = record.sitePhotoData ? `<div style="margin-top:8px"><img src="${record.sitePhotoData}" alt="Site photo" style="max-width:180px;max-height:130px;object-fit:cover;border-radius:8px"></div>` : "";
+    const locationLink = record.location ? `<div style="margin-top:7px"><a href="${escapeHtml(/^https?:\/\//i.test(record.location) ? record.location : `https://www.google.com/maps?q=${encodeURIComponent(record.location)}`)}" target="_blank" rel="noopener">📍 View customer location</a></div>` : "";
     const editButton = canUpdate(tab) ? `<button type="button" data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
     const deleteButton = canDelete(tab) ? `<button type="button" data-del="${escapeHtml(record.id)}">Delete</button>` : "";
     const completed = String(record.status || "").trim().toLowerCase() === "completed";
     const clearButton = tab === "followups" && canUpdate(tab)
       ? `<button type="button" data-clear="${escapeHtml(record.id)}">${completed ? "Reopen" : "Clear"}</button>` : "";
-    return `<div class="record" style="margin-bottom:16px;padding-bottom:6px"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:18px;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px">${secondary}</small></div><div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${clearButton} ${editButton} ${deleteButton}</div></div>`;
+    return `<div class="record" style="margin-bottom:16px;padding-bottom:6px"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:18px;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px">${secondary}</small></div><div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${clearButton} ${editButton} ${deleteButton}</div>${locationLink}${photo}</div>`;
   }).join("");
 
   if (tab === "payments") {
@@ -274,11 +338,13 @@ async function load() {
     }
     render();
 
-    for (const [collection, countId] of [["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["payments", "payments"]]) {
+    for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["payments", "payments"]]) {
       if (!canRead(collection) || !el(countId)) continue;
+      if (collection === "leads") { el(countId).textContent = "0"; continue; }
       try {
         const countSnapshot = await db.collection(collection).where("companyId", "==", company).get();
         if (collection === "followups") {
+          if (el("followupCustomers")) el("followupCustomers").textContent = countSnapshot.size;
           const todayCount = countSnapshot.docs.filter(doc => {
             const data = doc.data();
             const status = String(data.status || "").trim().toLowerCase();
