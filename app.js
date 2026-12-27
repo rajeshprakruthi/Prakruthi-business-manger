@@ -22,7 +22,7 @@ const defs = {
   payments: { title: "Payments", hint: "Record received payments", fields: [["customerName", "Customer name", "text", 1], ["projectName", "Project name", "text"], ["amount", "Amount received (INR)", "number", 1], ["date", "Payment date", "date", 1], ["method", "Method", "select", 0, ["UPI", "Bank transfer", "Cash", "Cheque", "Other"]], ["reference", "Transaction reference", "text"]] }
 };
 
-let tab = "customers", user = null, profile = null, rows = [];
+let tab = "customers", user = null, profile = null, rows = [], recentFollowupsOnly = false;
 const el = id => document.getElementById(id);
 const coll = () => db.collection(tab);
 
@@ -54,6 +54,7 @@ function configureNavigation() {
     button.onclick = () => {
       if (!canRead(collection)) return;
       tab = collection;
+      recentFollowupsOnly = false;
       document.querySelectorAll("nav button[data-tab]").forEach(item => item.classList.toggle("active", item === button));
       if (el("recordform")) el("recordform").hidden = true;
       load();
@@ -134,19 +135,16 @@ function render() {
   records.innerHTML = rows.map(record => {
     const titleKey = fields[0][0];
     const title = escapeHtml(record[titleKey] || record.customerName || "Untitled");
-    const secondary = escapeHtml(record.phone || record.status || record.email || record.date || "");
+    const secondaryValue = tab === "followups"
+      ? (record.dueDate || record.nextFollowUpDate || "")
+      : (record.status || record.email || record.date || "");
+    const secondary = escapeHtml(secondaryValue);
     const editButton = canUpdate(tab) ? `<button type="button" data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
     const deleteButton = canDelete(tab) ? `<button type="button" data-del="${escapeHtml(record.id)}">Delete</button>` : "";
     const completed = String(record.status || "").trim().toLowerCase() === "completed";
     const clearButton = tab === "followups" && canUpdate(tab)
       ? `<button type="button" data-clear="${escapeHtml(record.id)}">${completed ? "Reopen" : "Clear"}</button>` : "";
-    return `<div class="record">
-      <div class="record-info">
-        <button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" aria-expanded="false">${title}</button>
-        <small>${secondary}</small>
-      </div>
-      <div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden>${clearButton} ${editButton} ${deleteButton}</div>
-    </div>`;
+    return `<div class="record"><div class="record-info"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small>${secondary}</small></div><div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden>${clearButton} ${editButton} ${deleteButton}</div></div>`;
   }).join("");
 
   if (tab === "payments") {
@@ -169,11 +167,8 @@ function render() {
 
   records.querySelectorAll("[data-toggle-actions]").forEach(button => {
     button.onclick = () => {
-      const actionRow = records.querySelector(`[data-actions-for="${button.dataset.toggleActions}"]`);
-      if (!actionRow) return;
-      const willOpen = actionRow.hidden;
-      actionRow.hidden = !willOpen;
-      button.setAttribute("aria-expanded", String(willOpen));
+      const actions = records.querySelector(`[data-actions-for="${button.dataset.toggleActions}"]`);
+      if (actions) actions.hidden = !actions.hidden;
     };
   });
 
@@ -224,6 +219,11 @@ function todayKey() {
   const now = new Date();
   return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
 }
+function yesterdayKey() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+}
 
 async function getBalanceSummary() {
   const [projectSnap, paymentSnap] = await Promise.all([
@@ -257,6 +257,21 @@ async function load() {
   try {
     const snapshot = await coll().where("companyId", "==", company).limit(100).get();
     rows = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    if (tab === "followups" && recentFollowupsOnly) {
+      rows = rows.filter(record => {
+        const status = String(record.status || "").trim().toLowerCase();
+        const due = localDateKey(record.dueDate || record.nextFollowUpDate);
+        return (due === yesterdayKey() || due === todayKey()) && status !== "completed";
+      });
+      // Today's follow-ups first, followed by yesterday's unfinished work.
+      rows.sort((a, b) => {
+        const dateA = localDateKey(a.dueDate || a.nextFollowUpDate);
+        const dateB = localDateKey(b.dueDate || b.nextFollowUpDate);
+        return dateB.localeCompare(dateA);
+      });
+      if (el("title")) el("title").textContent = "Yesterday & Today's Follow-ups";
+      if (el("hint")) el("hint").textContent = "Today's work first, then unfinished work from yesterday";
+    }
     render();
 
     for (const [collection, countId] of [["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["payments", "payments"]]) {
@@ -267,7 +282,8 @@ async function load() {
           const todayCount = countSnapshot.docs.filter(doc => {
             const data = doc.data();
             const status = String(data.status || "").trim().toLowerCase();
-            return localDateKey(data.dueDate || data.nextFollowUpDate) === todayKey() && status !== "completed";
+            const due = localDateKey(data.dueDate || data.nextFollowUpDate);
+            return (due === yesterdayKey() || due === todayKey()) && status !== "completed";
           }).length;
           el(countId).textContent = todayCount;
         } else {
@@ -333,9 +349,10 @@ backBtn.textContent = "← Back to Dashboard";
 backBtn.style.cssText = "display:none;margin:12px 0;padding:12px 18px;background:#102747;color:white;border:0;border-radius:8px;font-size:15px;";
 if (dashboardPanel && dashboardPanel.parentNode) dashboardPanel.parentNode.insertBefore(backBtn, dashboardPanel);
 
-function openModule(collection) {
+function openModule(collection, recentOnly = false) {
   if (!defs[collection] || !canRead(collection)) return;
   tab = collection;
+  recentFollowupsOnly = collection === "followups" && recentOnly;
   if (dashboardPanel) dashboardPanel.hidden = false;
   if (dashboardTabs) dashboardTabs.hidden = false;
   backBtn.style.display = "inline-block";
@@ -346,7 +363,7 @@ function openModule(collection) {
 }
 document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
   card.style.cursor = "pointer";
-  card.addEventListener("click", () => openModule(card.dataset.openTab));
+  card.addEventListener("click", () => openModule(card.dataset.openTab, card.dataset.openTab === "followups"));
 });
 backBtn.onclick = () => {
   if (dashboardPanel) dashboardPanel.hidden = true;
