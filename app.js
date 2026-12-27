@@ -338,7 +338,21 @@ function render() {
   }).join("");
 
   if (tab === "payments") {
-    records.insertAdjacentHTML("afterbegin", '<div id="customerBalances" class="balance-summary"><h3>Customer-wise Balance Payment</h3><p>Loading balances…</p></div>');
+    records.insertAdjacentHTML("afterbegin", '<div id="completedProjectPayments" class="balance-summary"><h3>Completed Projects – Payment Details</h3><p>Loading completed projects…</p></div><div id="customerBalances" class="balance-summary"><h3>Customer-wise Balance Payment</h3><p>Loading balances…</p></div>');
+    getCompletedProjectPayments().then(items => {
+      const panel = el("completedProjectPayments");
+      if (!panel) return;
+      if (!items.length) {
+        panel.innerHTML = '<h3>Completed Projects – Payment Details</h3><p>No completed projects yet.</p>';
+        return;
+      }
+      panel.innerHTML = '<h3>Completed Projects – Payment Details</h3>' + items.map(item =>
+        `<div class="record"><div class="record-info"><b>${escapeHtml(item.customerName)}</b><small>${escapeHtml(item.projectName)} · Project Amount: ₹${item.projectAmount.toLocaleString("en-IN")} · Total Paid: ₹${item.received.toLocaleString("en-IN")}</small></div><div class="record-actions"><b>Balance: ₹${item.balance.toLocaleString("en-IN")}</b></div></div>`
+      ).join("");
+    }).catch(e => {
+      const panel = el("completedProjectPayments");
+      if (panel) panel.innerHTML = '<h3>Completed Projects – Payment Details</h3><p>' + escapeHtml(err(e)) + '</p>';
+    });
     getBalanceSummary().then(balances => {
       const panel = el("customerBalances");
       if (!panel) return;
@@ -791,6 +805,28 @@ async function getBalanceSummary() {
     balance: Math.max(0, item.projectAmount - item.received)
   })).filter(item => item.projectAmount > 0 || item.received > 0)
     .sort((a, b) => b.balance - a.balance);
+}
+
+
+async function getCompletedProjectPayments() {
+  const [projectSnap, paymentSnap] = await Promise.all([
+    db.collection("projects").where("companyId", "==", company).get(),
+    db.collection("payments").where("companyId", "==", company).get()
+  ]);
+  const payments = paymentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  return projectSnap.docs.map(doc => {
+    const project = { id: doc.id, ...doc.data() };
+    if (String(project.status || "").trim().toLowerCase() !== "completed") return null;
+    const customerName = String(project.customerName || "Unknown customer").trim();
+    const projectName = String(project.name || project.projectName || "Project").trim();
+    const matched = payments.filter(payment =>
+      (payment.projectId && payment.projectId === project.id) ||
+      (!payment.projectId && customerName && String(payment.customerName || "").trim().toLowerCase() === customerName.toLowerCase())
+    );
+    const received = matched.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const projectAmount = Number(project.value || project.amount || 0);
+    return { id: project.id, customerName, projectName, projectAmount, received, balance: Math.max(0, projectAmount - received) };
+  }).filter(Boolean).sort((a,b) => a.customerName.localeCompare(b.customerName));
 }
 
 async function load() {
