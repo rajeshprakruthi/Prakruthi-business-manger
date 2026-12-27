@@ -17,13 +17,13 @@ const OWNER_UID = "qZUESmQWLgbd59F4FWot2jVpVFG2";
 const defs = {
   leads: { title: "New Leads", hint: "Add a new enquiry; it will move automatically to Follow-up Customers", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["enquiryDate", "Enquiry date", "date", 1], ["service", "Interested service", "text", 1], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date", 1], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["address", "Address", "textarea"], ["service", "Interested service", "text"], ["notes", "Notes", "textarea"]] },
-  followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["service", "Interested service", "text"], ["dueDate", "Next follow-up date", "date", 1], ["reminder", "Reminder", "datetime-local"], ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]], ["notes", "Remarks", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
+  followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["dueDate", "Next follow-up date", "date", 1], ["reminder", "Reminder", "datetime-local"], ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]], ["notes", "Remarks", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   projects: { title: "Projects", hint: "Track project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["siteAddress", "Site address", "textarea"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
   quotations: { title: "Quotations", hint: "Quotation register", fields: [["quotationNo", "Quotation number", "text", 1], ["customerName", "Customer name", "text", 1], ["date", "Date", "date", 1], ["amount", "Amount (INR)", "number", 1], ["status", "Status", "select", 1, ["Draft", "Sent", "Approved", "Rejected"]], ["notes", "Notes", "textarea"]] },
   payments: { title: "Payments", hint: "Record received payments", fields: [["customerName", "Customer name", "text", 1], ["projectName", "Project name", "text"], ["amount", "Amount received (INR)", "number", 1], ["date", "Payment date", "date", 1], ["method", "Method", "select", 0, ["UPI", "Bank transfer", "Cash", "Cheque", "Other"]], ["reference", "Transaction reference", "text"]] }
 };
 
-let tab = "customers", user = null, profile = null, rows = [], recentFollowupsOnly = false;
+let tab = "customers", user = null, profile = null, rows = [], recentFollowupsOnly = false, loadVersion = 0;
 const el = id => document.getElementById(id);
 const coll = () => db.collection(tab);
 
@@ -316,12 +316,16 @@ async function getBalanceSummary() {
 
 async function load() {
   if (!user || !profile || !canRead(tab)) return;
+  const thisLoad = ++loadVersion;
+  const loadingTab = tab;
+  const onlyRecent = recentFollowupsOnly;
   header();
   showMessage("Loading…");
   try {
-    const snapshot = await coll().where("companyId", "==", company).limit(100).get();
+    const snapshot = await db.collection(loadingTab).where("companyId", "==", company).limit(100).get();
+    if (thisLoad !== loadVersion || loadingTab !== tab) return;
     rows = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    if (tab === "followups" && recentFollowupsOnly) {
+    if (loadingTab === "followups" && onlyRecent) {
       rows = rows.filter(record => {
         const status = String(record.status || "").trim().toLowerCase();
         const due = localDateKey(record.dueDate || record.nextFollowUpDate);
@@ -336,6 +340,7 @@ async function load() {
       if (el("title")) el("title").textContent = "Yesterday & Today's Follow-ups";
       if (el("hint")) el("hint").textContent = "Today's work first, then unfinished work from yesterday";
     }
+    if (thisLoad !== loadVersion || loadingTab !== tab) return;
     render();
 
     for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["payments", "payments"]]) {
@@ -369,6 +374,7 @@ async function load() {
       }
     }
   } catch (x) {
+    if (thisLoad !== loadVersion || loadingTab !== tab) return;
     rows = [];
     showMessage(err(x));
   }
@@ -429,7 +435,7 @@ function openModule(collection, recentOnly = false) {
 }
 document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
   card.style.cursor = "pointer";
-  card.addEventListener("click", () => openModule(card.dataset.openTab, card.dataset.openTab === "followups"));
+  card.addEventListener("click", () => openModule(card.dataset.openTab, card.dataset.recentOnly === "true"));
 });
 backBtn.onclick = () => {
   if (dashboardPanel) dashboardPanel.hidden = true;
