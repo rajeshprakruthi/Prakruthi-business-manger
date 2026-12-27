@@ -481,7 +481,7 @@ function render() {
           <div><b>Total Amount:</b> ₹${totalAmount.toLocaleString("en-IN")}</div>
           <div><b>Total Paid:</b> ₹${paid.toLocaleString("en-IN")}</div>
           <div><b>Balance Payment:</b> ₹${balance.toLocaleString("en-IN")}</div>
-        </div><hr><b>Payment History</b>${payments.length ? payments.map((p,i) => `<div style="padding:9px 0;border-bottom:1px solid #e5e7eb"><b>${i+1}. ₹${Number(p.amount || 0).toLocaleString("en-IN")}</b><div>Date: ${escapeHtml(p.date || "—")}</div><div>Method: ${escapeHtml(p.method || "—")}</div><div>Transaction Reference: ${escapeHtml(p.reference || "—")}</div>${canUpdate("payments") ? `<button type="button" data-payment-edit="${escapeHtml(p.id)}" data-payment-owner="${escapeHtml(customer.id)}" style="margin-top:6px">Edit Payment</button>` : ""}</div>`).join("") : "<p>No payments recorded yet.</p>"}`;
+        </div><hr><b>Payment History</b>${payments.length ? payments.map((p,i) => `<div style="padding:9px 0;border-bottom:1px solid #e5e7eb"><b>${i+1}. ₹${Number(p.amount || 0).toLocaleString("en-IN")}</b><div>Date: ${escapeHtml(p.date || "—")}</div><div>Method: ${escapeHtml(p.method || "—")}</div><div>Transaction Reference: ${escapeHtml(p.reference || "—")}</div>${canUpdate("payments") ? `<button type="button" data-payment-edit="${escapeHtml(p.id)}" data-payment-owner="${escapeHtml(customer.id)}" style="margin-top:6px">Edit Payment</button>` : ""} ${canDelete("payments") ? `<button type="button" data-payment-delete="${escapeHtml(p.id)}" data-payment-owner="${escapeHtml(customer.id)}" style="margin-top:6px;margin-left:6px">Delete Payment</button>` : ""}</div>`).join("") : "<p>No payments recorded yet.</p>"}`;
         panel.dataset.loaded = "true";
       } catch (error) {
         content.textContent = err(error);
@@ -490,6 +490,22 @@ function render() {
   });
 
   records.addEventListener("click", async event => {
+    const deleteButton = event.target.closest("[data-payment-delete]");
+    if (deleteButton && records.contains(deleteButton)) {
+      if (!canDelete("payments")) return;
+      const paymentId = deleteButton.dataset.paymentDelete;
+      if (!confirm("ಈ Payment ದಾಖಲೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ Delete ಮಾಡಬೇಕೇ?")) return;
+      deleteButton.disabled = true;
+      try {
+        await db.collection("payments").doc(paymentId).delete();
+        await load();
+        alert("Payment deleted successfully. Balance updated.");
+      } catch (error) {
+        deleteButton.disabled = false;
+        alert(err(error));
+      }
+      return;
+    }
     const button = event.target.closest("[data-payment-edit]");
     if (!button || !records.contains(button)) return;
     if (!canUpdate("payments")) return;
