@@ -420,8 +420,36 @@ function render() {
           updateData.followupStatus = "Pending";
         }
         await db.collection(tab).doc(recordId).update(updateData);
+        if (tab === "quotations") {
+          // Keep quotation follow-up dates in the Follow-ups collection too,
+          // so Today's Follow-ups and its dashboard count can find them.
+          const followupData = {
+            companyId: record.companyId || company,
+            customerName: record.customerName || record.name || "",
+            phone: record.phone || "",
+            dueDate: date,
+            nextFollowUpDate: date,
+            status: "Pending",
+            notes: remark,
+            remarks: remark,
+            sourceQuotationId: recordId,
+            quotationId: recordId,
+            quotationNo: record.quotationNo || "",
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          };
+          const linked = await db.collection("followups")
+            .where("companyId", "==", company)
+            .where("sourceQuotationId", "==", recordId)
+            .limit(1).get();
+          if (linked.empty) {
+            followupData.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+            await db.collection("followups").add(followupData);
+          } else {
+            await db.collection("followups").doc(linked.docs[0].id).update(followupData);
+          }
+        }
         await load();
-        alert("Next follow-up date and remark saved.");
+        alert("Next follow-up date and remark saved. It is now added to Follow-ups.");
       } catch (error) {
         if (msg) msg.textContent = err(error);
         saveButton.disabled = false;
