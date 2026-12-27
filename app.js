@@ -338,7 +338,7 @@ function render() {
   }).join("");
 
   if (tab === "payments") {
-    records.insertAdjacentHTML("afterbegin", '<div id="completedProjectPayments" class="balance-summary"><h3>Completed Projects – Payment Details</h3><p>Loading completed projects…</p></div><div id="customerBalances" class="balance-summary"><h3>Customer-wise Balance Payment</h3><p>Loading balances…</p></div>');
+    records.insertAdjacentHTML("afterbegin", '<div id="completedProjectPayments" class="balance-summary"><h3>Completed Projects – Payment Details</h3><p>Loading completed projects…</p></div><div id="customerBalances" class="balance-summary"><h3>Completed Projects – Customer-wise Balance</h3><p>Loading balances…</p></div>');
     getCompletedProjectPayments().then(items => {
       const panel = el("completedProjectPayments");
       if (!panel) return;
@@ -357,15 +357,15 @@ function render() {
       const panel = el("customerBalances");
       if (!panel) return;
       if (!balances.length) {
-        panel.innerHTML = '<h3>Customer-wise Balance Payment</h3><p>No project or payment amounts recorded yet.</p>';
+        panel.innerHTML = '<h3>Completed Projects – Customer-wise Balance</h3><p>No completed project payment amounts recorded yet.</p>';
         return;
       }
-      panel.innerHTML = '<h3>Customer-wise Balance Payment</h3>' + balances.map(item =>
+      panel.innerHTML = '<h3>Completed Projects – Customer-wise Balance</h3>' + balances.map(item =>
         `<div class="record"><div class="record-info"><b>${escapeHtml(item.customerName)}</b><small>Project: ₹${item.projectAmount.toLocaleString("en-IN")} · Received: ₹${item.received.toLocaleString("en-IN")}</small></div><div class="record-actions"><b>Balance: ₹${item.balance.toLocaleString("en-IN")}</b></div></div>`
       ).join("");
     }).catch(e => {
       const panel = el("customerBalances");
-      if (panel) panel.innerHTML = '<h3>Customer-wise Balance Payment</h3><p>' + escapeHtml(err(e)) + '</p>';
+      if (panel) panel.innerHTML = '<h3>Completed Projects – Customer-wise Balance</h3><p>' + escapeHtml(err(e)) + '</p>';
     });
   }
 
@@ -787,18 +787,25 @@ async function getBalanceSummary() {
     db.collection("projects").where("companyId", "==", company).get(),
     db.collection("payments").where("companyId", "==", company).get()
   ]);
+  const completedProjects = projectSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+    .filter(project => String(project.status || "").trim().toLowerCase() === "completed");
+  const completedIds = new Set(completedProjects.map(project => project.id));
   const totals = {};
-  projectSnap.docs.forEach(doc => {
-    const d = doc.data();
-    const name = String(d.customerName || "Unknown customer").trim();
+  completedProjects.forEach(project => {
+    const name = String(project.customerName || "Unknown customer").trim();
     if (!totals[name]) totals[name] = { customerName: name, projectAmount: 0, received: 0, balance: 0 };
-    totals[name].projectAmount += Number(d.value || 0);
+    totals[name].projectAmount += Number(project.value || project.amount || 0);
   });
   paymentSnap.docs.forEach(doc => {
-    const d = doc.data();
-    const name = String(d.customerName || "Unknown customer").trim();
+    const payment = doc.data();
+    const linkedToCompletedProject = payment.projectId && completedIds.has(payment.projectId);
+    const legacyCustomerMatch = !payment.projectId && completedProjects.some(project =>
+      String(project.customerName || "").trim().toLowerCase() === String(payment.customerName || "").trim().toLowerCase()
+    );
+    if (!linkedToCompletedProject && !legacyCustomerMatch) return;
+    const name = String(payment.customerName || "Unknown customer").trim();
     if (!totals[name]) totals[name] = { customerName: name, projectAmount: 0, received: 0, balance: 0 };
-    totals[name].received += Number(d.amount || 0);
+    totals[name].received += Number(payment.amount || 0);
   });
   return Object.values(totals).map(item => ({
     ...item,
@@ -806,7 +813,6 @@ async function getBalanceSummary() {
   })).filter(item => item.projectAmount > 0 || item.received > 0)
     .sort((a, b) => b.balance - a.balance);
 }
-
 
 async function getCompletedProjectPayments() {
   const [projectSnap, paymentSnap] = await Promise.all([
