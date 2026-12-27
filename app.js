@@ -91,6 +91,28 @@ function header() {
 if (el("add")) el("add").onclick = () => { if (canCreate(tab)) form(); };
 if (el("cancel")) el("cancel").onclick = () => { if (el("recordform")) el("recordform").hidden = true; };
 
+function quotationEditFields(record) {
+  const categories = ["CCTV", "Electrical", "Switches / Lighting", "Home Theater", "Automation"];
+  const items = Array.isArray(record.quotationItems) ? record.quotationItems : [];
+  const selected = items.length ? items.map(x => x.category) : String(record.quotationType || "").split(",").map(x => x.trim()).filter(Boolean);
+  const amounts = {};
+  items.forEach(x => { amounts[x.category] = Number(x.amount || 0); });
+  if (!items.length && selected.length === 1) amounts[selected[0]] = Number(record.amount || 0);
+  const all = categories.every(x => selected.includes(x));
+  return `<fieldset style="margin:12px 0;padding:12px;border:1px solid #dbe2ea;border-radius:8px">
+    <legend><b>Quotation Categories</b></legend>
+    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-edit-all-categories ${all ? "checked" : ""}> All (Select all categories)</label>
+    ${categories.map(category => {
+      const checked = selected.includes(category);
+      return `<div style="padding:8px 0;border-top:1px solid #edf0f4">
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="editQuotationCategory" value="${escapeHtml(category)}" ${checked ? "checked" : ""}> ${escapeHtml(category)}</label>
+        <label style="display:block;margin:6px 0 0 26px">Amount (₹)<input type="number" min="0" step="0.01" data-edit-category-amount="${escapeHtml(category)}" value="${amounts[category] == null ? "" : amounts[category]}" ${checked ? "required" : "disabled"} style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label>
+      </div>`;
+    }).join("")}
+    <div style="font-weight:700;margin-top:8px">Grand Total: ₹<span data-edit-quotation-total>${Number(record.amount || 0).toLocaleString("en-IN")}</span></div>
+  </fieldset>`;
+}
+
 function form(record) {
   if (!canCreate(tab) && !(record && canUpdate(tab))) return;
   const r = record || {};
@@ -104,8 +126,35 @@ function form(record) {
     else control = `<input id="f_${key}" type="${type}" value="${escapeHtml(value)}" ${required ? "required" : ""}>`;
     return `<label>${escapeHtml(label)}${control}</label>`;
   }).join("");
+  if (tab === "quotations") el("fields").insertAdjacentHTML("beforeend", quotationEditFields(r));
   el("recordform").dataset.id = r.id || "";
   el("recordform").hidden = false;
+  if (tab === "quotations") {
+    const categoryBoxes = [...el("fields").querySelectorAll('input[name="editQuotationCategory"]')];
+    const allBox = el("fields").querySelector("[data-edit-all-categories]");
+    const updateTotal = () => {
+      const total = categoryBoxes.filter(box => box.checked).reduce((sum, box) => {
+        const amountInput = el("fields").querySelector(`[data-edit-category-amount="${box.value}"]`);
+        return sum + Number(amountInput && amountInput.value || 0);
+      }, 0);
+      const totalNode = el("fields").querySelector("[data-edit-quotation-total]");
+      if (totalNode) totalNode.textContent = total.toLocaleString("en-IN");
+      if (allBox) allBox.checked = categoryBoxes.length > 0 && categoryBoxes.every(box => box.checked);
+    };
+    const syncCategory = box => {
+      const amountInput = el("fields").querySelector(`[data-edit-category-amount="${box.value}"]`);
+      if (amountInput) { amountInput.disabled = !box.checked; amountInput.required = box.checked; }
+      updateTotal();
+    };
+    categoryBoxes.forEach(box => {
+      box.addEventListener("change", () => syncCategory(box));
+      const amountInput = el("fields").querySelector(`[data-edit-category-amount="${box.value}"]`);
+      if (amountInput) amountInput.addEventListener("input", updateTotal);
+    });
+    if (allBox) allBox.addEventListener("change", () => {
+      categoryBoxes.forEach(box => { box.checked = allBox.checked; syncCategory(box); });
+    });
+  }
   const locationButton = el("getLocation");
   if (locationButton) locationButton.onclick = () => {
     const target = el("f_location");
@@ -141,6 +190,17 @@ if (el("recordform")) {
         const value = input ? input.value.trim() : "";
         data[key] = type === "number" ? (value ? Number(value) : 0) : value;
       }
+    }
+    if (tab === "quotations") {
+      const selectedBoxes = [...el("fields").querySelectorAll('input[name="editQuotationCategory"]:checked')];
+      if (!selectedBoxes.length) { el("formmsg").textContent = "Select at least one quotation category."; return; }
+      data.quotationItems = selectedBoxes.map(box => ({
+        category: box.value,
+        amount: Number(el("fields").querySelector(`[data-edit-category-amount="${box.value}"]`).value || 0)
+      }));
+      data.quotationTypes = data.quotationItems.map(item => item.category);
+      data.quotationType = data.quotationTypes.join(", ");
+      data.amount = data.quotationItems.reduce((sum, item) => sum + item.amount, 0);
     }
     try {
       if (tab === "leads") {
@@ -261,7 +321,7 @@ function render() {
         ${record.quotationDate || record.date ? `<div><b>Quotation Date:</b> ${escapeHtml(record.quotationDate || record.date)}</div>` : ""}
         ${record.quotationStatus || record.status ? `<div><b>Quotation Status:</b> ${escapeHtml(record.quotationStatus || record.status)}</div>` : ""}
         ${record.quotationPdfLink ? `<div><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View Quotation PDF</a></div>` : ""}
-        ${tab === "quotations" ? quotationEditor(record) : ""}
+        ${tab === "quotations" ? `<div><b>Quotation Categories:</b> ${escapeHtml((Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => item.category).join(", ") : (record.quotationType || "Not selected")))}</div>${Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => `<div>${escapeHtml(item.category)}: ₹${Number(item.amount || 0).toLocaleString("en-IN")}</div>`).join("") : ""}` : ""}
       </div>` : "";
     const details = (tab === "followups" || tab === "customers" || tab === "quotations")
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
@@ -342,74 +402,7 @@ function render() {
     };
   });
 
-  records.querySelectorAll("[data-quotation-details]").forEach(form => {
-    const categoryBoxes = [...form.querySelectorAll('input[name="quotationCategory"]')];
-    const allBox = form.querySelector("[data-all-categories]");
-    const totalEl = form.querySelector("[data-quotation-total]");
-    const syncCategories = () => {
-      const allChecked = categoryBoxes.every(box => box.checked);
-      if (allBox) allBox.checked = allChecked;
-      categoryBoxes.forEach(box => {
-        const amountInput = form.querySelector(`[data-category-amount="${CSS.escape(box.value)}"]`);
-        if (amountInput) {
-          amountInput.disabled = !box.checked;
-          amountInput.required = box.checked;
-        }
-      });
-      updateTotal();
-    };
-    const updateTotal = () => {
-      const total = categoryBoxes.filter(box => box.checked).reduce((sum, box) => {
-        const input = form.querySelector(`[data-category-amount="${CSS.escape(box.value)}"]`);
-        return sum + Number(input && input.value || 0);
-      }, 0);
-      if (totalEl) totalEl.textContent = total.toLocaleString("en-IN");
-    };
-    categoryBoxes.forEach(box => {
-      box.addEventListener("change", syncCategories);
-      const input = form.querySelector(`[data-category-amount="${CSS.escape(box.value)}"]`);
-      if (input) input.addEventListener("input", updateTotal);
-    });
-    if (allBox) allBox.addEventListener("change", () => {
-      categoryBoxes.forEach(box => { box.checked = allBox.checked; });
-      syncCategories();
-    });
-    syncCategories();
 
-    form.onsubmit = async event => {
-      event.preventDefault();
-      if (tab !== "quotations" || !canUpdate("quotations")) return;
-      const recordId = form.dataset.quotationDetails;
-      const selectedBoxes = categoryBoxes.filter(box => box.checked);
-      const msg = form.querySelector("[data-quotation-msg]");
-      if (!selectedBoxes.length) { if (msg) msg.textContent = "Please select at least one category."; return; }
-      const quotationItems = selectedBoxes.map(box => {
-        const amountInput = form.querySelector(`[data-category-amount="${CSS.escape(box.value)}"]`);
-        return { category: box.value, amount: Number(amountInput.value || 0) };
-      });
-      if (quotationItems.some(item => !Number.isFinite(item.amount) || item.amount < 0)) {
-        if (msg) msg.textContent = "Enter a valid amount for every selected category.";
-        return;
-      }
-      const amount = quotationItems.reduce((sum, item) => sum + item.amount, 0);
-      const quotationTypes = quotationItems.map(item => item.category);
-      const quotationType = quotationTypes.join(", ");
-      const submit = form.querySelector('button[type="submit"]');
-      submit.disabled = true;
-      if (msg) msg.textContent = "Saving…";
-      try {
-        await db.collection("quotations").doc(recordId).update({
-          quotationType, quotationTypes, quotationItems, amount,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        if (msg) msg.textContent = "Quotation categories and amounts saved.";
-        await load();
-      } catch (error) {
-        if (msg) msg.textContent = err(error);
-        submit.disabled = false;
-      }
-    };
-  });
 
   records.querySelectorAll("[data-view]").forEach(button => {
     button.onclick = () => {
