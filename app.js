@@ -216,10 +216,10 @@ function render() {
     const quoteButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-quote="${escapeHtml(record.id)}">Quote</button>` : "";
     const lostButton = (tab === "followups" || tab === "quotations") && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
-    const viewButton = (tab === "followups" || tab === "customers") ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
+    const viewButton = (tab === "followups" || tab === "customers" || tab === "quotations") ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
     const nextFollowupButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Next Follow-up</button>` : "";
     const nextFollowupForm = tab === "followups" && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark<textarea name="nextRemark" required placeholder="Enter follow-up remark" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
-    const fullDetails = (tab === "followups" || tab === "customers") ? `
+    const fullDetails = (tab === "followups" || tab === "customers" || tab === "quotations") ? `
       <div style="margin-top:8px;display:grid;gap:5px">
         ${record.phone ? `<div><b>Phone:</b> ${escapeHtml(record.phone)}</div>` : ""}
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
@@ -233,9 +233,10 @@ function render() {
         ${record.quotationNo ? `<div><b>Quotation No:</b> ${escapeHtml(record.quotationNo)}</div>` : ""}
         ${record.quotationAmount != null ? `<div><b>Quotation Amount:</b> ₹${Number(record.quotationAmount || 0).toLocaleString("en-IN")}</div>` : ""}
         ${record.quotationStatus ? `<div><b>Quotation Status:</b> ${escapeHtml(record.quotationStatus)}</div>` : ""}
+        ${tab === "quotations" ? `<div><b>Quotation Category:</b> ${escapeHtml(record.quotationType || "Not selected")}</div><form data-quotation-details="${escapeHtml(record.id)}" style="margin-top:10px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:460px"><label style="display:block;margin-bottom:8px">Quotation for<select name="quotationType" required style="display:block;width:100%;margin-top:4px;padding:9px"><option value="">Select service</option>${["CCTV", "Electrical", "Switches / Lighting", "Home Theater", "Automation"].map(x => `<option value="${x}" ${record.quotationType === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><label style="display:block;margin-bottom:8px">Quotation Amount (₹)<input name="amount" type="number" min="0" step="0.01" required value="${Number(record.amount || 0)}" style="display:block;width:100%;margin-top:4px;padding:9px;box-sizing:border-box"></label><button type="submit">Save Quotation</button><small data-quotation-msg style="display:block;margin-top:6px"></small></form>` : ""}
       </div>` : "";
-    const details = (tab === "followups" || tab === "customers")
-      ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}</div>`
+    const details = (tab === "followups" || tab === "customers" || tab === "quotations")
+      ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
     const phoneLine = (tab === "followups" || tab === "customers") && record.phone ? `<div style="margin-top:4px;font-size:13px;color:#64748b">${escapeHtml(record.phone)}</div>` : "";
     return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${viewButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton}</div>${nextFollowupForm}${details}</div>`;
@@ -309,6 +310,29 @@ function render() {
       } catch (error) {
         if (msg) msg.textContent = err(error);
         saveButton.disabled = false;
+      }
+    };
+  });
+
+  records.querySelectorAll("[data-quotation-details]").forEach(form => {
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (tab !== "quotations" || !canUpdate("quotations")) return;
+      const recordId = form.dataset.quotationDetails;
+      const quotationType = form.elements.quotationType.value;
+      const amount = Number(form.elements.amount.value || 0);
+      const msg = form.querySelector("[data-quotation-msg]");
+      if (!quotationType) { if (msg) msg.textContent = "Please select a quotation category."; return; }
+      const submit = form.querySelector('button[type="submit"]');
+      submit.disabled = true;
+      if (msg) msg.textContent = "Saving…";
+      try {
+        await db.collection("quotations").doc(recordId).update({ quotationType, amount, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        if (msg) msg.textContent = "Quotation category and amount saved.";
+        await load();
+      } catch (error) {
+        if (msg) msg.textContent = err(error);
+        submit.disabled = false;
       }
     };
   });
