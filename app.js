@@ -303,6 +303,8 @@ function render() {
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
     const viewButton = (tab === "followups" || tab === "customers" || tab === "quotations") ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
     const paymentButton = tab === "customers" && canCreate("payments") ? `<button type="button" data-payment-toggle="${escapeHtml(record.id)}">Add Payment</button>` : "";
+    const paymentDetailsButton = tab === "customers" ? `<button type="button" data-payment-details="${escapeHtml(record.id)}">Payment Details</button>` : "";
+    const paymentDetailsPanel = tab === "customers" ? `<div data-payment-details-panel="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px"><b>Payment Details</b><div data-payment-details-content>Loading…</div></div>` : "";
     const paymentForm = tab === "customers" && canCreate("payments") ? `<form data-payment-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Customer Payment</b><label style="display:block;margin:8px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:8px 0">Transaction Reference (optional)<input name="reference" type="text" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button> <button type="button" data-payment-cancel="${escapeHtml(record.id)}">Cancel</button><small data-payment-msg style="display:block;margin-top:6px"></small></form>` : "";
     const nextFollowupButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Next Follow-up</button>` : "";
     const nextFollowupForm = tab === "followups" && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark<textarea name="nextRemark" required placeholder="Enter follow-up remark" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
@@ -329,7 +331,7 @@ function render() {
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
     const phoneLine = (tab === "followups" || tab === "customers") && record.phone ? `<div style="margin-top:4px;font-size:13px;color:#64748b">${escapeHtml(record.phone)}</div>` : "";
-    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${viewButton} ${paymentButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton}</div>${paymentForm}${nextFollowupForm}${details}</div>`;
+    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${viewButton} ${paymentButton} ${paymentDetailsButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton}</div>${paymentForm}${paymentDetailsPanel}${nextFollowupForm}${details}</div>`;
   }).join("");
 
   if (tab === "payments") {
@@ -405,6 +407,45 @@ function render() {
   });
 
 
+
+  records.querySelectorAll("[data-payment-details]").forEach(button => {
+    button.onclick = async () => {
+      const customer = rows.find(item => item.id === button.dataset.paymentDetails);
+      const panel = records.querySelector(`[data-payment-details-panel="${button.dataset.paymentDetails}"]`);
+      const content = panel && panel.querySelector("[data-payment-details-content]");
+      if (!customer || !panel || !content) return;
+      panel.hidden = !panel.hidden;
+      if (panel.hidden || panel.dataset.loaded === "true") return;
+      content.textContent = "Loading payment history…";
+      try {
+        const [paymentSnap, projectSnap] = await Promise.all([
+          db.collection("payments").where("companyId", "==", company).get(),
+          db.collection("projects").where("companyId", "==", company).get()
+        ]);
+        const customerName = String(customer.name || customer.customerName || "").trim().toLowerCase();
+        const payments = paymentSnap.docs.map(doc => ({id:doc.id,...doc.data()})).filter(p =>
+          (p.customerId && p.customerId === customer.id) ||
+          (!p.customerId && String(p.customerName || "").trim().toLowerCase() === customerName)
+        ).sort((a,b) => String(a.date || "").localeCompare(String(b.date || "")));
+        const projects = projectSnap.docs.map(doc => doc.data()).filter(p =>
+          (p.customerId && p.customerId === customer.id) ||
+          String(p.customerName || "").trim().toLowerCase() === customerName
+        );
+        const projectTotal = projects.reduce((sum,p) => sum + Number(p.value || 0), 0);
+        const totalAmount = projectTotal || Number(customer.quotationAmount || customer.amount || 0);
+        const paid = payments.reduce((sum,p) => sum + Number(p.amount || 0), 0);
+        const balance = totalAmount - paid;
+        content.innerHTML = `<div style="display:grid;gap:6px;margin:10px 0">
+          <div><b>Total Amount:</b> ₹${totalAmount.toLocaleString("en-IN")}</div>
+          <div><b>Total Paid:</b> ₹${paid.toLocaleString("en-IN")}</div>
+          <div><b>Balance Payment:</b> ₹${balance.toLocaleString("en-IN")}</div>
+        </div><hr><b>Payment History</b>${payments.length ? payments.map((p,i) => `<div style="padding:9px 0;border-bottom:1px solid #e5e7eb"><b>${i+1}. ₹${Number(p.amount || 0).toLocaleString("en-IN")}</b><div>Date: ${escapeHtml(p.date || "—")}</div><div>Method: ${escapeHtml(p.method || "—")}</div><div>Transaction Reference: ${escapeHtml(p.reference || "—")}</div></div>`).join("") : "<p>No payments recorded yet.</p>"}`;
+        panel.dataset.loaded = "true";
+      } catch (error) {
+        content.textContent = err(error);
+      }
+    };
+  });
 
   records.querySelectorAll("[data-payment-toggle]").forEach(button => {
     button.onclick = () => {
