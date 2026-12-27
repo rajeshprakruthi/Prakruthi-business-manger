@@ -194,7 +194,10 @@ function render() {
     return;
   }
   const fields = defs[tab].fields;
-  records.innerHTML = rows.map(record => {
+  const displayRows = tab === "followups"
+    ? [...rows].sort((a, b) => String(a.dueDate || a.nextFollowUpDate || "").localeCompare(String(b.dueDate || b.nextFollowUpDate || "")))
+    : rows;
+  records.innerHTML = displayRows.map(record => {
     const titleKey = fields[0][0];
     const title = escapeHtml(record[titleKey] || record.customerName || "Untitled");
     const secondaryValue = tab === "followups"
@@ -208,7 +211,11 @@ function render() {
     const completed = String(record.status || "").trim().toLowerCase() === "completed";
     const clearButton = tab === "followups" && canUpdate(tab)
       ? `<button type="button" data-clear="${escapeHtml(record.id)}">${completed ? "Reopen" : "Clear"}</button>` : "";
-    return `<div class="record" style="margin-bottom:16px;padding-bottom:6px"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:18px;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px">${secondary}</small></div><div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${clearButton} ${editButton} ${deleteButton}</div>${locationLink}${photo}</div>`;
+    const viewButton = tab === "followups" ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
+    const details = tab === "followups"
+      ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${locationLink}${photo}</div>`
+      : `${locationLink}${photo}`;
+    return `<div class="record" style="margin-bottom:16px;padding-bottom:6px"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:nowrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap">${secondary}</small></div><div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${editButton} ${clearButton} ${deleteButton} ${viewButton}</div>${details}</div>`;
   }).join("");
 
   if (tab === "payments") {
@@ -233,6 +240,15 @@ function render() {
     button.onclick = () => {
       const actions = records.querySelector(`[data-actions-for="${button.dataset.toggleActions}"]`);
       if (actions) actions.hidden = !actions.hidden;
+    };
+  });
+
+  records.querySelectorAll("[data-view]").forEach(button => {
+    button.onclick = () => {
+      const details = records.querySelector(`[data-details-for="${button.dataset.view}"]`);
+      if (!details) return;
+      details.hidden = !details.hidden;
+      button.textContent = details.hidden ? "View" : "Hide";
     };
   });
 
