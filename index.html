@@ -6,6 +6,8 @@
 <section id="dashboard" hidden><p class="gold">PRAKRUTHI WORKSPACE</p><h1>Dashboard</h1><p class="muted">Customers, follow-ups, projects and payments in one place.</p>
 <div class="stats">
   <div class="stat-card" data-open-tab="followups">Today's Follow-ups<strong id="followups">0</strong></div>
+  <div class="stat-card" data-open-tab="leads">New Leads<strong id="newLeads">0</strong></div>
+  <div class="stat-card" data-open-tab="followups">Follow-up Customers<strong id="followupCustomers">0</strong></div>
   <div class="stat-card" data-open-tab="customers">Customers<strong id="customers">0</strong></div>
   <div class="stat-card" data-open-tab="projects">Active Projects<strong id="projects">0</strong></div>
   <div class="stat-card" data-open-tab="quotations">Total Quotations<strong id="quotations">0</strong></div>
@@ -18,6 +20,7 @@
   <div class="stat-card">Price List<strong id="priceList">Open</strong></div>
   <div class="stat-card" data-open-tab="payments">Payments<strong id="payments">0</strong></div>
 </div>
+<nav id="tabs" hidden><button data-tab="leads">New Leads</button><button data-tab="customers">Customers</button><button data-tab="followups">Follow-ups</button><button data-tab="projects">Projects</button><button data-tab="quotations">Quotations</button><button data-tab="payments">Payments</button></nav>
 <div class="panel"><div class="panelhead"><div><h2 id="title">Customers</h2><p id="hint" class="muted">Customer contact records</p></div><button id="add" class="primary">+ Add new</button></div>
 <form id="recordform" hidden><div id="fields" class="fields"></div><div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save record</button></div><p id="formmsg"></p></form><div id="records">Loading…</div></div><p class="foot">Firebase cloud sync · Prakruthi Electrical and Automation</p></section></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script src="app.js"></script></body></html>
