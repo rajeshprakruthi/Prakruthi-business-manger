@@ -1212,7 +1212,7 @@ async function load() {
           const hasQuotation = quotationRecords.some(q => {
             const qPhone = normPhone(q.phone);
             const qName = normName(q.customerName || q.name);
-            return (customerPhone && qPhone && customerPhone === qPhone) || (!customerPhone && customerName && qName && customerName === qName);
+            return (customerPhone && qPhone && customerPhone === qPhone) || (customerName && qName && customerName === qName);
           });
           return { ...record, ...(address ? { address, siteAddress: record.siteAddress || (source && source.siteAddress) || address } : {}), followupStatus: hasQuotation ? "Quote" : "NoQuote" };
         } catch (_) { return { ...record, followupStatus: "NoQuote" }; }
@@ -1230,7 +1230,7 @@ async function load() {
         const hasQuotation = quotationRecords.some(q => {
           const qPhone = normPhone(q.phone || q.mobile || q.customerPhone);
           const qName = normName(q.customerName || q.name);
-          return (phone && qPhone && phone === qPhone) || (!phone && name && qName && name === qName);
+          return (phone && qPhone && phone === qPhone) || (name && qName && name === qName);
         });
         return { ...record, hasQuotation };
       });
