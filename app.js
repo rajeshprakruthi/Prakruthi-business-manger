@@ -1274,6 +1274,12 @@ function openModule(collection, recentOnly = false) {
   load();
   if (dashboardPanel) dashboardPanel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
+// Capture tab selection first so history overlays always close, regardless of other handlers.
+document.addEventListener("click", event => {
+  const tabButton = event.target && event.target.closest ? event.target.closest("nav button[data-tab]") : null;
+  if (tabButton) closeDashboardHistories();
+}, true);
+
 // Close dashboard history overlays whenever a normal module tab is selected.
 document.querySelectorAll("nav button[data-tab]").forEach(button => {
   button.addEventListener("click", () => closeDashboardHistories());
