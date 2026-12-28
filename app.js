@@ -362,7 +362,6 @@ function render() {
     const fullDetails = (["followups", "customers", "projects", "completedProjects", "quotations", "service", "completedService", "installations", "orders", "priceList", "leads", "lost"].includes(tab)) ? `
       <div style="margin-top:8px;display:grid;gap:5px">
         ${(tab === "projects" || tab === "completedProjects") ? `<div><b>Customer Name:</b> ${escapeHtml(record.customerName || "—")}</div><div><b>Project Name:</b> ${escapeHtml(record.name || record.projectName || "—")}</div><div><b>Category:</b> ${escapeHtml(record.service || record.quotationType || record.category || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
-        ${record.phone ? `<div><b>Phone:</b> ${escapeHtml(record.phone)}</div>` : ""}
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
         ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
         ${record.enquiryDate ? `<div><b>Enquiry Date:</b> ${escapeHtml(record.enquiryDate)}</div>` : ""}
@@ -386,7 +385,9 @@ function render() {
     const details = (["followups", "customers", "projects", "completedProjects", "completedService", "quotations", "service", "installations", "orders", "priceList", "leads", "lost"].includes(tab))
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
-    const phoneLine = (tab === "followups" || tab === "customers") && record.phone ? `<div style="margin-top:4px;font-size:13px;color:#64748b">${escapeHtml(record.phone)}</div>` : "";
+    const phoneDigits = String(record.phone || "").replace(/[^0-9]/g, "");
+    const whatsappDigits = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits;
+    const phoneLine = record.phone ? `<div style="margin-top:5px"><button type="button" data-phone-toggle="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;color:#2563eb;text-decoration:underline;cursor:pointer;font-size:13px">📞 ${escapeHtml(record.phone)}</button><div data-phone-options="${escapeHtml(record.id)}" hidden style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><a href="tel:${escapeHtml(phoneDigits)}" style="display:inline-block;padding:6px 11px;background:#e8f1ff;border-radius:6px;text-decoration:none;color:#174ea6">📞 Call</a><a href="https://wa.me/${escapeHtml(whatsappDigits)}" target="_blank" rel="noopener" style="display:inline-block;padding:6px 11px;background:#e7f7ed;border-radius:6px;text-decoration:none;color:#16733a">WhatsApp</a></div></div>` : "";
     return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}${details}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${completeButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}</div>`;
   }).join("") || (tab === "payments" ? '<div class="empty">No payment records yet.</div>' : '<div class="empty">No records yet.</div>');
 
@@ -617,6 +618,12 @@ function render() {
   });
 
   records.addEventListener("click", async event => {
+    const phoneToggle = event.target.closest("[data-phone-toggle]");
+    if (phoneToggle && records.contains(phoneToggle)) {
+      const options = records.querySelector(`[data-phone-options="${phoneToggle.dataset.phoneToggle}"]`);
+      if (options) options.hidden = !options.hidden;
+      return;
+    }
     const deleteButton = event.target.closest("[data-payment-delete]");
     if (deleteButton && records.contains(deleteButton)) {
       if (!canDelete("payments")) return;
