@@ -369,7 +369,10 @@ function render() {
     const quotationPdfLink = tab === "quotations" && record.quotationPdfLink ? `<div style="margin-top:7px"><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View / Download Quotation PDF</a></div>` : "";
     const editButton = canUpdate(tab) ? `<button type="button" data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
     const deleteButton = (tab !== "followups" && canDelete(tab)) ? `<button type="button" data-del="${escapeHtml(record.id)}">Delete</button>` : "";
-    const hasExistingQuotation = String(record.followupStatus || "").trim().toLowerCase() === "quote" || record.hasQuotation === true; const quoteButton = (["customers", "projects", "quotations"].includes(tab)) && canUpdate(tab) && !hasExistingQuotation ? `<button type="button" data-quote="${escapeHtml(record.id)}">New Quote</button>` : "";
+    // Only hide New Quote when an actual quotation document was found in Total Quotations.
+    const hasExistingQuotation = record.hasQuotation === true;
+    const quoteButton = (["followups", "customers", "projects"].includes(tab)) && canUpdate(tab) && !hasExistingQuotation
+      ? `<button type="button" data-quote="${escapeHtml(record.id)}">New Quote</button>` : "";
     const lostButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
     const clearButton = ["followups", "service", "installations", "orders", "customers", "projects", "quotations", "leads"].includes(tab) && canUpdate(tab) ? `<button type="button" data-clear-followup="${escapeHtml(record.id)}">Clear</button>` : "";
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
@@ -1186,7 +1189,9 @@ async function load() {
     if (loadingTab === "followups") {
       // Determine Quote / NoQuote from the actual Total Quotations register.
       const quotationSnapshot = await db.collection("quotations").where("companyId", "==", company).limit(500).get();
-      const quotationRecords = quotationSnapshot.docs.map(doc => doc.data() || {});
+      const quotationRecords = quotationSnapshot.docs
+        .map(doc => doc.data() || {})
+        .filter(q => !q.moduleType || q.moduleType === "quotation");
       const normPhone = value => String(value || "").replace(/\D/g, "").slice(-10);
       const normName = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
       rows = await Promise.all(rows.map(async record => {
@@ -1209,19 +1214,16 @@ async function load() {
           const address = currentAddress || sourceAddress;
           const customerPhone = normPhone(record.phone || (source && source.phone));
           const customerName = normName(record.customerName || record.name || (source && (source.customerName || source.name)));
-          // A quotation may be linked directly to the follow-up, or found in
-          // the Total Quotations register by phone/name. Older records sometimes
-          // carry quotationNo / quotationId / quotationStatus on the follow-up.
-          const hasDirectQuotation = Boolean(
-            record.quotationNo || record.quotationId || record.sourceQuotationId ||
-            record.quotationStatus || (source && (source.quotationNo || source.quotationId || source.sourceQuotationId || source.quotationStatus))
-          );
-          const hasQuotationInRegister = quotationRecords.some(q => {
-            const qPhone = normPhone(q.phone || q.mobile || q.customerPhone);
-            const qName = normName(q.customerName || q.name);
-            return (customerPhone && qPhone && customerPhone === qPhone) || (customerName && qName && customerName === qName);
+          // Quote status is based ONLY on a real record in Total Quotations.
+          // Ignore follow-up quotationStatus / completed flags; they are not proof
+          // that a quotation exists in the quotations collection.
+          const hasQuotation = quotationRecords.some(q => {
+            const qPhone = normPhone(q.phone || q.mobile || q.customerPhone || q.phoneNumber);
+            const qName = normName(q.customerName || q.name || q.clientName);
+            const phoneMatch = Boolean(customerPhone && qPhone && customerPhone === qPhone);
+            const nameMatch = Boolean(customerName && qName && customerName === qName);
+            return phoneMatch || nameMatch;
           });
-          const hasQuotation = hasDirectQuotation || hasQuotationInRegister;
           return { ...record, ...(address ? { address, siteAddress: record.siteAddress || (source && source.siteAddress) || address } : {}), followupStatus: hasQuotation ? "Quote" : "NoQuote" };
         } catch (_) { return { ...record, followupStatus: "NoQuote" }; }
       }));
@@ -1229,19 +1231,20 @@ async function load() {
     if (loadingTab === "customers") {
       // Mark only customers that already have a quotation; keep New Quote available for all others.
       const quotationSnapshot = await db.collection("quotations").where("companyId", "==", company).limit(500).get();
-      const quotationRecords = quotationSnapshot.docs.map(doc => doc.data() || {});
+      const quotationRecords = quotationSnapshot.docs
+        .map(doc => doc.data() || {})
+        .filter(q => !q.moduleType || q.moduleType === "quotation");
       const normPhone = value => String(value || "").replace(/\D/g, "").slice(-10);
       const normName = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
       rows = rows.map(record => {
-        const phone = normPhone(record.phone || record.mobile || record.customerPhone);
-        const name = normName(record.customerName || record.name);
-        const hasDirectQuotation = Boolean(record.quotationNo || record.quotationId || record.sourceQuotationId || record.quotationStatus);
-        const hasQuotationInRegister = quotationRecords.some(q => {
-          const qPhone = normPhone(q.phone || q.mobile || q.customerPhone);
-          const qName = normName(q.customerName || q.name);
-          return (phone && qPhone && phone === qPhone) || (name && qName && name === qName);
+        const phone = normPhone(record.phone || record.mobile || record.customerPhone || record.phoneNumber);
+        const name = normName(record.customerName || record.name || record.clientName);
+        const hasQuotation = quotationRecords.some(q => {
+          const qPhone = normPhone(q.phone || q.mobile || q.customerPhone || q.phoneNumber);
+          const qName = normName(q.customerName || q.name || q.clientName);
+          return Boolean((phone && qPhone && phone === qPhone) || (name && qName && name === qName));
         });
-        return { ...record, hasQuotation: hasDirectQuotation || hasQuotationInRegister };
+        return { ...record, hasQuotation };
       });
     }
     if (loadingTab === "projects") rows = rows.filter(record => !["completed", "lost"].includes(String(record.status || "").trim().toLowerCase()));
