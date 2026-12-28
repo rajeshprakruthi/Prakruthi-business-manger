@@ -136,7 +136,7 @@ function form(record) {
     else if (type === "select") control = `<select id="f_${key}" ${required ? "required" : ""}><option value="">Choose…</option>${options.map(option => `<option value="${escapeHtml(option)}" ${value === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`;
     else if (type === "multiselect") {
       const selectedValues = Array.isArray(value) ? value : String(value || "").split(",").map(item => item.trim()).filter(Boolean);
-      control = `<div id="f_${key}" class="multi-checks" role="group" aria-label="${escapeHtml(label)}">${options.map(option => `<label class="multi-check"><input type="checkbox" class="service-option" value="${escapeHtml(option)}" ${selectedValues.includes(option) ? "checked" : ""}> <span>${escapeHtml(option)}</span></label>`).join("")}</div><small>Select one or more services.</small>`;
+      control = `<div id="f_${key}" class="multi-checks" role="group" aria-label="${escapeHtml(label)}">${options.map(option => `<div class="multi-check"><label><input type="checkbox" class="service-option" name="${escapeHtml(key)}[]" value="${escapeHtml(option)}" ${selectedValues.includes(option) ? "checked" : ""}> <span>${escapeHtml(option)}</span></label></div>`).join("")}</div><small>Select one or more services.</small>`;
     }
     else control = `<input id="f_${key}" type="${type}" value="${escapeHtml(value)}" ${required ? "required" : ""}>`;
     return `<label>${escapeHtml(label)}${control}</label>`;
@@ -220,10 +220,19 @@ if (el("recordform")) {
         const photoFile = (input && input.files && input.files[0]) || (cameraInput && cameraInput.files && cameraInput.files[0]);
         data[key] = photoFile ? await compressPhoto(photoFile) : (id && rows.find(r => r.id === id) ? (rows.find(r => r.id === id)[key] || "") : "");
       } else if (type === "multiselect") {
-        const selected = input ? [...input.querySelectorAll('input.service-option:checked')].map(option => option.value) : [];
-        if (required && !selected.length) { el("formmsg").textContent = "Select at least one interested service."; return; }
+        // Read checked boxes from the form container (not from the wrapper label).
+        const group = document.getElementById("f_" + key);
+        const selected = group ? Array.from(group.querySelectorAll("input.service-option:checked"), option => option.value) : [];
+        if (required && selected.length === 0) { el("formmsg").textContent = "Select at least one interested service."; return; }
+        // Keep the legacy comma-separated field and the structured array in sync.
         data[key] = selected.join(", ");
-        data.interestedServices = selected;
+        if (key === "service") {
+          data.service = selected.join(", ");
+          data.interestedService = selected.join(", ");
+          data.interestedServices = selected;
+        } else {
+          data[key + "Options"] = selected;
+        }
       } else {
         const value = input ? input.value.trim() : "";
         data[key] = type === "number" ? (value ? Number(value) : 0) : value;
@@ -251,7 +260,7 @@ if (el("recordform")) {
         const followupRef = db.collection("followups").doc();
         data.sourceLeadId = leadRef.id;
         batch.set(leadRef, data);
-        batch.set(followupRef, { companyId: company, moduleType: "followups", customerName: data.customerName || "", phone: data.phone || "", address: data.address || data.siteAddress || data.serviceAddress || data.customerAddress || "", siteAddress: data.siteAddress || data.address || data.serviceAddress || data.customerAddress || "", dueDate: data.dueDate || "", nextFollowUpDate: data.dueDate || "", status: "Pending", notes: "New lead follow-up", sourceRecordId: leadRef.id, sourceCollection: "customers", sourceModuleType: "lead", sourceLeadId: leadRef.id, location: data.location || "", sitePhotoData: data.sitePhotoData || "", createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        batch.set(followupRef, { companyId: company, moduleType: "followups", customerName: data.customerName || "", phone: data.phone || "", address: data.address || data.siteAddress || data.serviceAddress || data.customerAddress || "", siteAddress: data.siteAddress || data.address || data.serviceAddress || data.customerAddress || "", dueDate: data.dueDate || "", nextFollowUpDate: data.dueDate || "", status: "Pending", notes: "New lead follow-up", sourceRecordId: leadRef.id, sourceCollection: "customers", sourceModuleType: "lead", sourceLeadId: leadRef.id, location: data.location || "", sitePhotoData: data.sitePhotoData || "", service: data.service || "", interestedService: data.interestedService || data.service || "", interestedServices: Array.isArray(data.interestedServices) ? data.interestedServices : [], createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
         await batch.commit();
         createdLead = true;
         el("formmsg").textContent = "Lead saved and added to Follow-ups.";
