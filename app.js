@@ -231,6 +231,7 @@ if (el("recordform")) {
       data.quotationType = data.quotationTypes.join(", ");
       data.amount = data.quotationItems.reduce((sum, item) => sum + item.amount, 0);
     }
+    let createdLead = false;
     try {
       if (tab === "leads" && !id) {
         data.moduleType = "lead";
@@ -243,7 +244,8 @@ if (el("recordform")) {
         batch.set(leadRef, data);
         batch.set(followupRef, { companyId: company, moduleType: "followups", customerName: data.customerName || "", phone: data.phone || "", dueDate: data.dueDate || "", nextFollowUpDate: data.dueDate || "", status: "Pending", notes: "New lead follow-up", sourceRecordId: leadRef.id, sourceCollection: "customers", sourceModuleType: "lead", sourceLeadId: leadRef.id, location: data.location || "", sitePhotoData: data.sitePhotoData || "", createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
         await batch.commit();
-        el("formmsg").textContent = "Lead saved and added to Follow-up Customers.";
+        createdLead = true;
+        el("formmsg").textContent = "Lead saved and added to Follow-ups.";
       } else if (id) await coll().doc(id).update(data);
       else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); const newRef = await coll().add(data); el("recordform").dataset.id = newRef.id; }
       if (["leads", "followups", "quotations", "customers", "projects", "service", "installations", "orders"].includes(tab) && data.dueDate) {
@@ -251,7 +253,13 @@ if (el("recordform")) {
         if (savedId && tab !== "followups") await syncSourceFollowup(savedId, tab, data);
       }
       el("recordform").hidden = true;
-      await load();
+      if (createdLead) {
+        tab = "followups";
+        recentFollowupsOnly = false;
+        openModule("followups", false);
+      } else {
+        await load();
+      }
     } catch (x) { el("formmsg").textContent = err(x); }
   };
 }
@@ -1140,6 +1148,7 @@ async function load() {
       if (loadingTab === "leads" || loadingTab === "lost") return type === moduleType(loadingTab);
       return type === moduleType(loadingTab);
     });
+    if (loadingTab === "leads") rows = [];
     if (loadingTab === "projects") rows = rows.filter(record => !["completed", "lost"].includes(String(record.status || "").trim().toLowerCase()));
     if (loadingTab === "completedProjects") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
     if (loadingTab === "completedService") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
@@ -1171,6 +1180,8 @@ async function load() {
             return due === todayKey() && status !== "completed";
           }).length;
           el(countId).textContent = todayCount;
+        } else if (collection === "leads") {
+          el(countId).textContent = "0";
         } else if (collection === "projects") {
           el(countId).textContent = countDocs.filter(doc => !["completed", "lost"].includes(String(doc.data().status || "").trim().toLowerCase())).length;
         } else if (collection === "completedProjects" || collection === "completedService") {
