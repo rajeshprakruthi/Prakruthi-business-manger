@@ -198,7 +198,7 @@ async function syncSourceFollowup(recordId, sourceTab, data) {
   if (!date) return;
   const customerName = data.customerName || data.name || "";
   const linked = await db.collection("followups").where("companyId", "==", company).where("sourceRecordId", "==", recordId).limit(1).get();
-  const followup = { companyId: company, moduleType: "followups", customerName, phone: data.phone || "", dueDate: date, nextFollowUpDate: date, status: "Pending", notes: data.followupRemarks || data.remarks || data.notes || "Follow-up", sourceRecordId: recordId, sourceCollection: storageCollection(sourceTab), sourceModuleType: moduleType(sourceTab), location: data.location || "", sitePhotoData: data.sitePhotoData || "", updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+  const followup = { companyId: company, moduleType: "followups", customerName, phone: data.phone || "", address: data.address || data.siteAddress || data.serviceAddress || data.customerAddress || "", siteAddress: data.siteAddress || data.address || data.serviceAddress || data.customerAddress || "", dueDate: date, nextFollowUpDate: date, status: "Pending", notes: data.followupRemarks || data.remarks || data.notes || "Follow-up", sourceRecordId: recordId, sourceCollection: storageCollection(sourceTab), sourceModuleType: moduleType(sourceTab), location: data.location || "", sitePhotoData: data.sitePhotoData || "", updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
   if (linked.empty) { followup.createdAt = firebase.firestore.FieldValue.serverTimestamp(); await db.collection("followups").add(followup); }
   else await linked.docs[0].ref.update(followup);
 }
@@ -242,7 +242,7 @@ if (el("recordform")) {
         const followupRef = db.collection("followups").doc();
         data.sourceLeadId = leadRef.id;
         batch.set(leadRef, data);
-        batch.set(followupRef, { companyId: company, moduleType: "followups", customerName: data.customerName || "", phone: data.phone || "", dueDate: data.dueDate || "", nextFollowUpDate: data.dueDate || "", status: "Pending", notes: "New lead follow-up", sourceRecordId: leadRef.id, sourceCollection: "customers", sourceModuleType: "lead", sourceLeadId: leadRef.id, location: data.location || "", sitePhotoData: data.sitePhotoData || "", createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        batch.set(followupRef, { companyId: company, moduleType: "followups", customerName: data.customerName || "", phone: data.phone || "", address: data.address || data.siteAddress || data.serviceAddress || data.customerAddress || "", siteAddress: data.siteAddress || data.address || data.serviceAddress || data.customerAddress || "", dueDate: data.dueDate || "", nextFollowUpDate: data.dueDate || "", status: "Pending", notes: "New lead follow-up", sourceRecordId: leadRef.id, sourceCollection: "customers", sourceModuleType: "lead", sourceLeadId: leadRef.id, location: data.location || "", sitePhotoData: data.sitePhotoData || "", createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
         await batch.commit();
         createdLead = true;
         el("formmsg").textContent = "Lead saved and added to Follow-ups.";
@@ -1159,6 +1159,29 @@ async function load() {
       return type === moduleType(loadingTab);
     });
     if (loadingTab === "leads") rows = [];
+    if (loadingTab === "followups") {
+      rows = await Promise.all(rows.map(async record => {
+        const currentAddress = record.address || record.siteAddress || record.serviceAddress || record.customerAddress || "";
+        try {
+          let source = null;
+          const sourceId = record.sourceRecordId || record.sourceLeadId || "";
+          if (sourceId) {
+            const sourceCollection = record.sourceCollection || "customers";
+            const sourceDoc = await db.collection(sourceCollection).doc(sourceId).get();
+            if (sourceDoc.exists) source = sourceDoc.data() || {};
+          }
+          // Older follow-up records may not have a sourceRecordId. Match by phone
+          // so their saved customer address can still be displayed.
+          if (!source && record.phone) {
+            const match = await db.collection("customers").where("companyId", "==", company).where("phone", "==", record.phone).limit(1).get();
+            if (!match.empty) source = match.docs[0].data() || {};
+          }
+          const sourceAddress = source && (source.address || source.siteAddress || source.serviceAddress || source.customerAddress) || "";
+          const address = currentAddress || sourceAddress;
+          return address ? { ...record, address, siteAddress: record.siteAddress || (source && source.siteAddress) || address } : record;
+        } catch (_) { return record; }
+      }));
+    }
     if (loadingTab === "projects") rows = rows.filter(record => !["completed", "lost"].includes(String(record.status || "").trim().toLowerCase()));
     if (loadingTab === "completedProjects") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
     if (loadingTab === "completedService") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
