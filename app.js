@@ -155,6 +155,12 @@ function form(record) {
       }, 0);
       const totalNode = el("fields").querySelector("[data-edit-quotation-total]");
       if (totalNode) totalNode.textContent = total.toLocaleString("en-IN");
+      // Keep the main Amount (INR) field synchronized with the category Grand Total.
+      const mainAmount = el("f_amount");
+      if (mainAmount) {
+        mainAmount.value = total.toFixed(2).replace(/\\.00$/, "");
+        mainAmount.dispatchEvent(new Event("input", { bubbles: true }));
+      }
       if (allBox) allBox.checked = categoryBoxes.length > 0 && categoryBoxes.every(box => box.checked);
     };
     const syncCategory = box => {
@@ -170,6 +176,8 @@ function form(record) {
     if (allBox) allBox.addEventListener("change", () => {
       categoryBoxes.forEach(box => { box.checked = allBox.checked; syncCategory(box); });
     });
+    // Populate the top Amount field immediately when opening a new/edit quotation.
+    updateTotal();
   }
   for (const [key, , type] of defs[tab].fields) {
     if (type !== "photo") continue;
