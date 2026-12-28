@@ -67,6 +67,8 @@ function configureNavigation() {
     button.hidden = !canRead(collection);
     button.onclick = () => {
       if (!canRead(collection)) return;
+      // Close Monthly Sales / Monthly Collection panels on every module-tab change.
+      closeDashboardHistories();
       tab = collection;
       recentFollowupsOnly = false;
       document.querySelectorAll("nav button[data-tab]").forEach(item => item.classList.toggle("active", item === button));
