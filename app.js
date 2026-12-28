@@ -359,8 +359,14 @@ function render() {
     const paymentForm = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<form data-payment-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Customer Payment</b><label style="display:block;margin:8px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:8px 0">Transaction Reference (optional)<input name="reference" type="text" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button> <button type="button" data-payment-cancel="${escapeHtml(record.id)}">Cancel</button><small data-payment-msg style="display:block;margin-top:6px"></small></form>` : "";
     const nextFollowupButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Add Next Follow-up Date</button>` : "";
     const nextFollowupForm = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark (Optional)<textarea name="nextRemark" placeholder="Enter follow-up remark (optional)" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
+    const phoneDigits = String(record.phone || "").replace(/[^0-9]/g, "");
+    const whatsappDigits = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits;
+    const phoneLine = record.phone ? `<div style="margin-top:5px"><button type="button" data-phone-toggle="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;color:#2563eb;text-decoration:underline;cursor:pointer;font-size:13px">📞 ${escapeHtml(record.phone)}</button><div data-phone-options="${escapeHtml(record.id)}" hidden style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><a href="tel:${escapeHtml(phoneDigits)}" style="display:inline-block;padding:6px 11px;background:#e8f1ff;border-radius:6px;text-decoration:none;color:#174ea6">📞 Call</a><a href="https://wa.me/${escapeHtml(whatsappDigits)}" target="_blank" rel="noopener" style="display:inline-block;padding:6px 11px;background:#e7f7ed;border-radius:6px;text-decoration:none;color:#16733a">WhatsApp</a></div></div>` : "";
+    const cardAddress = record.address || record.siteAddress || record.serviceAddress || record.customerAddress || "";
+    const addressLine = cardAddress ? `<div style="margin-top:4px;color:#475569;font-size:13px">📍 ${escapeHtml(cardAddress)}</div>` : "";
     const fullDetails = (["followups", "customers", "projects", "completedProjects", "quotations", "service", "completedService", "installations", "orders", "priceList", "leads", "lost"].includes(tab)) ? `
       <div style="margin-top:8px;display:grid;gap:5px">
+        ${phoneLine}
         ${(tab === "projects" || tab === "completedProjects") ? `<div><b>Customer Name:</b> ${escapeHtml(record.customerName || "—")}</div><div><b>Project Name:</b> ${escapeHtml(record.name || record.projectName || "—")}</div><div><b>Category:</b> ${escapeHtml(record.service || record.quotationType || record.category || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
         ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
@@ -385,10 +391,7 @@ function render() {
     const details = (["followups", "customers", "projects", "completedProjects", "completedService", "quotations", "service", "installations", "orders", "priceList", "leads", "lost"].includes(tab))
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
-    const phoneDigits = String(record.phone || "").replace(/[^0-9]/g, "");
-    const whatsappDigits = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits;
-    const phoneLine = record.phone ? `<div style="margin-top:5px"><button type="button" data-phone-toggle="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;color:#2563eb;text-decoration:underline;cursor:pointer;font-size:13px">📞 ${escapeHtml(record.phone)}</button><div data-phone-options="${escapeHtml(record.id)}" hidden style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><a href="tel:${escapeHtml(phoneDigits)}" style="display:inline-block;padding:6px 11px;background:#e8f1ff;border-radius:6px;text-decoration:none;color:#174ea6">📞 Call</a><a href="https://wa.me/${escapeHtml(whatsappDigits)}" target="_blank" rel="noopener" style="display:inline-block;padding:6px 11px;background:#e7f7ed;border-radius:6px;text-decoration:none;color:#16733a">WhatsApp</a></div></div>` : "";
-    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}${details}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${completeButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}</div>`;
+    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:column;align-items:flex-start;gap:0"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button>${addressLine}<small style="display:inline-block;margin-top:3px;white-space:nowrap;color:#64748b">${secondary}</small></div>${details}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${completeButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}</div>`;
   }).join("") || (tab === "payments" ? '<div class="empty">No payment records yet.</div>' : '<div class="empty">No records yet.</div>');
 
   if (tab === "payments") {
@@ -617,18 +620,11 @@ function render() {
     };
   });
 
-  const recordsContainer = document.getElementById("records");
-  if (recordsContainer) recordsContainer.addEventListener("click", async event => {
-    const target = event.target instanceof Element ? event.target : event.target.parentElement;
-    const phoneToggle = target && target.closest("[data-phone-toggle]");
-    if (phoneToggle && recordsContainer.contains(phoneToggle)) {
-      const recordId = phoneToggle.getAttribute("data-phone-toggle");
-      const options = Array.from(recordsContainer.querySelectorAll("[data-phone-options]"))
-        .find(item => item.getAttribute("data-phone-options") === recordId);
-      if (options) {
-        options.hidden = !options.hidden;
-        options.style.display = options.hidden ? "none" : "flex";
-      }
+  records.addEventListener("click", async event => {
+    const phoneToggle = event.target.closest("[data-phone-toggle]");
+    if (phoneToggle && records.contains(phoneToggle)) {
+      const options = records.querySelector(`[data-phone-options="${phoneToggle.dataset.phoneToggle}"]`);
+      if (options) options.hidden = !options.hidden;
       return;
     }
     const deleteButton = event.target.closest("[data-payment-delete]");
