@@ -136,7 +136,7 @@ function form(record) {
     else if (type === "select") control = `<select id="f_${key}" ${required ? "required" : ""}><option value="">Choose…</option>${options.map(option => `<option value="${escapeHtml(option)}" ${value === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`;
     else if (type === "multiselect") {
       const selectedValues = Array.isArray(value) ? value : String(value || "").split(",").map(item => item.trim()).filter(Boolean);
-      control = `<select id="f_${key}" multiple size="${Math.min(options.length, 5)}" ${required ? "required" : ""} style="min-height:120px">${options.map(option => `<option value="${escapeHtml(option)}" ${selectedValues.includes(option) ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select><small>Hold Ctrl (Windows) or Command (Mac) to select multiple services.</small>`;
+      control = `<div id="f_${key}" class="multi-checks" role="group" aria-label="${escapeHtml(label)}">${options.map(option => `<label class="multi-check"><input type="checkbox" class="service-option" value="${escapeHtml(option)}" ${selectedValues.includes(option) ? "checked" : ""}> <span>${escapeHtml(option)}</span></label>`).join("")}</div><small>Select one or more services.</small>`;
     }
     else control = `<input id="f_${key}" type="${type}" value="${escapeHtml(value)}" ${required ? "required" : ""}>`;
     return `<label>${escapeHtml(label)}${control}</label>`;
@@ -220,7 +220,7 @@ if (el("recordform")) {
         const photoFile = (input && input.files && input.files[0]) || (cameraInput && cameraInput.files && cameraInput.files[0]);
         data[key] = photoFile ? await compressPhoto(photoFile) : (id && rows.find(r => r.id === id) ? (rows.find(r => r.id === id)[key] || "") : "");
       } else if (type === "multiselect") {
-        const selected = input ? [...input.selectedOptions].map(option => option.value) : [];
+        const selected = input ? [...input.querySelectorAll('input.service-option:checked')].map(option => option.value) : [];
         if (required && !selected.length) { el("formmsg").textContent = "Select at least one interested service."; return; }
         data[key] = selected.join(", ");
         data.interestedServices = selected;
