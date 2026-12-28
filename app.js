@@ -1262,6 +1262,8 @@ if (dashboardPanel && dashboardPanel.parentNode) dashboardPanel.parentNode.inser
 
 function openModule(collection, recentOnly = false) {
   if (!defs[collection] || !canRead(collection)) return;
+  // Any normal module navigation must close both dashboard history overlays.
+  closeDashboardHistories();
   tab = collection;
   recentFollowupsOnly = collection === "followups" && recentOnly;
   if (dashboardPanel) dashboardPanel.hidden = false;
@@ -1272,6 +1274,11 @@ function openModule(collection, recentOnly = false) {
   load();
   if (dashboardPanel) dashboardPanel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
+// Close dashboard history overlays whenever a normal module tab is selected.
+document.querySelectorAll("nav button[data-tab]").forEach(button => {
+  button.addEventListener("click", () => closeDashboardHistories());
+});
+
 document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
   card.style.cursor = "pointer";
   card.setAttribute("role", "button");
