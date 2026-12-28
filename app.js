@@ -1227,19 +1227,25 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
 
-// Monthly Sales completed-project list and editor
+// Dashboard cards: each card opens only its own destination.
 const monthlySalesCard = el("monthlySalesCard");
-if (monthlySalesCard) {
-  monthlySalesCard.onclick = () => renderMonthlySalesProjects();
-  monthlySalesCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); renderMonthlySalesProjects(); } };
-}
-if (el("closeMonthlySales")) el("closeMonthlySales").onclick = () => { if (el("monthlySalesDetails")) el("monthlySalesDetails").hidden = true; };
 const monthlyCollectionCard = el("monthlyCollectionCard");
-if (monthlyCollectionCard) {
-  monthlyCollectionCard.onclick = () => renderMonthlyCollectionHistory();
-  monthlyCollectionCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); renderMonthlyCollectionHistory(); } };
+const monthlySalesDetails = el("monthlySalesDetails");
+const monthlyCollectionDetails = el("monthlyCollectionDetails");
+function closeDashboardHistories() {
+  if (monthlySalesDetails) monthlySalesDetails.hidden = true;
+  if (monthlyCollectionDetails) monthlyCollectionDetails.hidden = true;
 }
-if (el("closeMonthlyCollection")) el("closeMonthlyCollection").onclick = () => { if (el("monthlyCollectionDetails")) el("monthlyCollectionDetails").hidden = true; };
+if (monthlySalesCard) {
+  monthlySalesCard.onclick = event => { event.stopPropagation(); closeDashboardHistories(); renderMonthlySalesProjects(); };
+  monthlySalesCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); closeDashboardHistories(); renderMonthlySalesProjects(); } };
+}
+if (monthlyCollectionCard) {
+  monthlyCollectionCard.onclick = event => { event.stopPropagation(); closeDashboardHistories(); renderMonthlyCollectionHistory(); };
+  monthlyCollectionCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); closeDashboardHistories(); renderMonthlyCollectionHistory(); } };
+}
+if (el("closeMonthlySales")) el("closeMonthlySales").onclick = () => { if (monthlySalesDetails) monthlySalesDetails.hidden = true; };
+if (el("closeMonthlyCollection")) el("closeMonthlyCollection").onclick = () => { if (monthlyCollectionDetails) monthlyCollectionDetails.hidden = true; };
 
 // Dashboard card navigation
 const dashboardPanel = document.querySelector("#dashboard .panel");
@@ -1268,7 +1274,21 @@ function openModule(collection, recentOnly = false) {
 }
 document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
   card.style.cursor = "pointer";
-  card.addEventListener("click", () => openModule(card.dataset.openTab, card.dataset.recentOnly === "true"));
+  card.setAttribute("role", "button");
+  card.setAttribute("tabindex", "0");
+  card.onclick = event => {
+    event.stopPropagation();
+    closeDashboardHistories();
+    openModule(card.dataset.openTab, card.dataset.recentOnly === "true");
+  };
+  card.onkeydown = event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      closeDashboardHistories();
+      openModule(card.dataset.openTab, card.dataset.recentOnly === "true");
+    }
+  };
 });
 backBtn.onclick = () => {
   if (dashboardPanel) dashboardPanel.hidden = true;
