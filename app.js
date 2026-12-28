@@ -369,7 +369,7 @@ function render() {
     const quotationPdfLink = tab === "quotations" && record.quotationPdfLink ? `<div style="margin-top:7px"><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View / Download Quotation PDF</a></div>` : "";
     const editButton = canUpdate(tab) ? `<button type="button" data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
     const deleteButton = (tab !== "followups" && canDelete(tab)) ? `<button type="button" data-del="${escapeHtml(record.id)}">Delete</button>` : "";
-    const quoteButton = (["customers", "projects", "quotations"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-quote="${escapeHtml(record.id)}">New Quote</button>` : "";
+    const hasExistingQuotation = String(record.followupStatus || "").trim().toLowerCase() === "quote" || record.hasQuotation === true; const quoteButton = (["customers", "projects", "quotations"].includes(tab)) && canUpdate(tab) && !hasExistingQuotation ? `<button type="button" data-quote="${escapeHtml(record.id)}">New Quote</button>` : "";
     const lostButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
     const clearButton = ["followups", "service", "installations", "orders", "customers", "projects", "quotations", "leads"].includes(tab) && canUpdate(tab) ? `<button type="button" data-clear-followup="${escapeHtml(record.id)}">Clear</button>` : "";
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
