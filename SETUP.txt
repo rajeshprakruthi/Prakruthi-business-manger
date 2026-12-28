@@ -1,39 +1,26 @@
-PRAKRUTHI BUSINESS MANAGER - STARTER
-====================================
+PRAKRUTHI BUSINESS MANAGER
+==========================
 
-This is a first working starter, not the final production app.
+This repository contains the Prakruthi Business Manager web app and an Android APK build workflow.
 
-1. Firebase Authentication:
-   Console > Authentication > Sign-in method > Email/Password > Enable.
-   Sign in with the existing account created in Firebase Authentication.
+DEPLOYMENT
+1. Keep all files and folders in the repository root, including assets/ and .github/workflows/.
+2. GitHub Pages should publish the main branch root.
+3. Open the deployed HTTPS URL and sign in using the existing Firebase Authentication account.
+4. If an older app shell is cached, close the installed PWA and refresh the site. The service worker cache version is updated in this release.
 
-2. Verify the exact User UID:
-   Authentication > Users > click your email > copy User UID.
-   Do not use a random Firestore document ID.
+FIREBASE SAFETY
+- Firebase project configuration is already present in app.js.
+- Do not delete or replace existing Firestore data.
+- Do not replace firestore.rules as part of this app update.
+- The supplied firestore.rules file currently grants database access only to the configured owner UID and only to the listed core collections. Additional staff/manager access requires a separately reviewed rules change; it is not enabled by this update.
+- This app stores Leads, Lost, Service, Installation, Order, and Price List records in the existing allowed collections using moduleType tags, so this update does not require adding Firestore collections to the rules.
+- Back up business data before deploying any app update.
 
-3. Firestore security:
-   Open firestore.rules in this folder.
-   Replace REPLACE_WITH_YOUR_AUTH_UID with the exact Authentication UID.
-   Firebase Console > Firestore Database > Rules > replace rules > Publish.
-   These rules are single-admin only. Do not enable staff users yet.
+ANDROID APK
+- The GitHub Actions workflow at .github/workflows/android-apk.yml builds a debug APK when run or when main is updated.
+- Open GitHub > Actions > Build Prakruthi Android APK > latest successful run > Artifacts > Prakruthi-Android-APK.
+- Download and extract the artifact ZIP, then install app-debug.apk on Android.
 
-4. Hosting:
-   Upload all files in this folder to an HTTPS static host. The root URL must serve index.html.
-   Firebase web app config is already in app.js.
-   Firebase Console > Authentication > Settings > Authorized domains:
-   add the exact hostname of your hosted app.
-
-5. Open the HTTPS URL in your browser and sign in.
-   After login, the app writes your profile to users/{your-auth-uid}.
-   Create your first customer from the Customers tab.
-
-Windows 7:
-- No Node.js installation is required to run these static files.
-- Do not open index.html by double-clicking; Firebase login requires HTTPS hosting.
-- Windows 7 is unsupported by Microsoft and browser vendors. Supermium may run it, but compatibility cannot be guaranteed.
-- This app requires internet for Firebase cloud data. The app shell can be cached, but Firestore data is not fully offline.
-
-Security:
-- Never share your Firebase password or service-account private key.
-- Firebase web apiKey is public app configuration, not a server secret.
-- Back up business data. This starter is not yet a complete accounting or quotation PDF system.
+IMPORTANT
+- Syntax and package checks do not prove live Firebase permissions or real-device camera/geolocation behavior. Verify those after deployment using the existing account.

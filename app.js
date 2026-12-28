@@ -16,23 +16,26 @@ const company = "prakruthi";
 const OWNER_UID = "qZUESmQWLgbd59F4FWot2jVpVFG2";
 
 const defs = {
-  leads: { title: "New Leads", hint: "Add a new enquiry; it will move automatically to Follow-up Customers", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["enquiryDate", "Enquiry date", "date", 1], ["service", "Interested service", "text", 1], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date", 1], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
+  leads: { title: "New Leads", hint: "Add a new enquiry; it will move automatically to Follow-up Customers", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["enquiryDate", "Enquiry date", "date", 1], ["service", "Interested service", "select", 1, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date", 1], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["service", "Interested service", "text"], ["enquiryDate", "Enquiry date", "date"], ["address", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["sitePhotoData", "Site photo (one photo)", "photo"], ["quotationType", "Quotation category", "text"], ["quotationNo", "Quotation number", "text"], ["quotationAmount", "Quotation amount (INR)", "number"], ["quotationDate", "Quotation date", "date"], ["quotationStatus", "Quotation status", "text"], ["followupStatus", "Follow-up status", "text"], ["followupRemarks", "Follow-up remarks", "textarea"], ["notes", "Notes", "textarea"]] },
   followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["dueDate", "Next follow-up date", "date", 1], ["reminder", "Reminder", "datetime-local"], ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]], ["notes", "Remarks", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   projects: { title: "Projects", hint: "Track project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["siteAddress", "Site address", "textarea"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
   quotations: { title: "Quotations", hint: "Quotation register", fields: [["quotationNo", "Quotation number", "text", 1], ["customerName", "Customer name", "text", 1], ["date", "Date", "date", 1], ["amount", "Amount (INR)", "number", 1], ["status", "Status", "select", 1, ["Draft", "Sent", "Approved", "Rejected"]], ["quotationPdfLink", "Google Drive PDF link", "url"], ["notes", "Quotation details / Notes", "textarea"]] },
-  service: { title: "Service", hint: "Customer service requests and follow-ups", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone number", "tel", 1], ["serviceAddress", "Service address", "textarea", 1], ["remarks", "Remarks", "textarea"], ["dueDate", "Next follow-up date", "date"], ["status", "Status", "select", 0, ["Pending", "In Progress", "Completed"]]] },
-  installations: { title: "New Installation", hint: "New installation work and follow-ups", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone number", "tel", 1], ["segment", "Segment", "select", 1, ["CCTV", "Automation", "Home Theatre", "Electrical"]], ["address", "Address", "textarea", 1], ["remarks", "Remarks", "textarea"], ["dueDate", "Next follow-up date", "date"], ["status", "Status", "select", 0, ["Pending", "In Progress", "Completed"]]] },
-  orders: { title: "Order", hint: "Customer orders", fields: [["customerName", "Customer name", "text", 1], ["segment", "Segment", "select", 1, ["CCTV", "Automation", "Home Theatre", "Electrical"]], ["dueDate", "Next follow-up date", "date"], ["remarks", "Remarks", "textarea"], ["status", "Status", "select", 0, ["Pending", "In Progress", "Completed"]]] },
-  priceList: { title: "Price List", hint: "Company price list PDF links", fields: [["company", "Company", "text", 1], ["pdfLink", "Google Drive PDF link", "url", 1]] },
+  service: { title: "Service", hint: "Customer service requests and follow-ups", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone number", "tel", 1], ["serviceAddress", "Address", "textarea", 1], ["segment", "Segment", "select", 1, ["CCTV", "Automation", "Electrical", "Home Theater"]], ["remarks", "Remark", "textarea"], ["dueDate", "Next follow-up date", "date"], ["location", "Location (Google Maps link)", "location"], ["status", "Status", "select", 0, ["Pending", "In Progress", "Completed"]]] },
+  installations: { title: "New Installation", hint: "New installation work and follow-ups", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone number", "tel", 1], ["address", "Address", "textarea", 1], ["segment", "Segment", "select", 1, ["CCTV", "Automation", "Electrical", "Home Theater"]], ["remarks", "Remark", "textarea"], ["dueDate", "Next follow-up date", "date"], ["location", "Location (Google Maps link)", "location"], ["status", "Status", "select", 0, ["Pending", "In Progress", "Completed"]]] },
+  orders: { title: "Order", hint: "Customer orders", fields: [["customerName", "Customer name", "text", 1], ["segment", "Segment", "select", 1, ["CCTV", "Automation", "Electrical", "Home Theater"]], ["amount", "Amount (₹)", "number"], ["dueDate", "Next follow-up date", "date"], ["remarks", "Remarks", "textarea"], ["location", "Location (Google Maps link)", "location"], ["status", "Status", "select", 0, ["Pending", "In Progress", "Completed"]]] },
+  priceList: { title: "Price List", hint: "Company price list and location links", fields: [["company", "Company", "text", 1], ["locationLink", "Location Link", "url"], ["pdfLink", "Google Drive PDF link", "url"]] },
   lost: { title: "Lost", hint: "Customers marked as lost with remarks", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["service", "Interested service", "text"], ["lostRemark", "Lost remark", "textarea", 1], ["enquiryDate", "Added date", "date"], ["location", "Customer location", "location"], ["sitePhotoData", "Site photo", "photo"]] },
   payments: { title: "Payments", hint: "Record received payments", fields: [["customerName", "Customer name", "text", 1], ["projectName", "Project name", "text"], ["amount", "Amount received (INR)", "number", 1], ["date", "Payment date", "date", 1], ["method", "Method", "select", 0, ["UPI", "Bank transfer", "Cash", "Cheque", "Other"]], ["reference", "Transaction reference", "text"]] }
 };
+// Read-only dashboard views reuse the original Firestore records and schemas.
+defs.completedProjects = { ...defs.projects, title: "Completed Projects", hint: "Completed projects with full customer and project details" };
+defs.completedService = { ...defs.service, title: "Completed Service", hint: "Completed service records" };
 
 let tab = "customers", user = null, profile = null, rows = [], recentFollowupsOnly = false, loadVersion = 0;
 const el = id => document.getElementById(id);
-const storageCollection = key => ({ service: "customers", installations: "customers", orders: "customers", priceList: "quotations" }[key] || key);
-const moduleType = key => ({ customers: "customer", quotations: "quotation", service: "service", installations: "installation", orders: "order", priceList: "priceList" }[key] || key);
+const storageCollection = key => ({ leads: "customers", lost: "customers", service: "customers", installations: "customers", orders: "customers", completedService: "customers", completedProjects: "projects", priceList: "quotations" }[key] || key);
+const moduleType = key => ({ leads: "lead", customers: "customer", quotations: "quotation", service: "service", installations: "installation", orders: "order", priceList: "priceList", lost: "lost", completedService: "service", completedProjects: "projects" }[key] || key);
 const coll = () => db.collection(storageCollection(tab));
 
 function err(e) {
@@ -44,14 +47,16 @@ function err(e) {
 function role() { return user && user.uid === OWNER_UID ? "admin" : (profile && profile.role) || ""; }
 function isAdmin() { return role() === "admin"; }
 function isManager() { return isAdmin() || role() === "manager"; }
-function canRead(c) { return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads", "lost", "quotations", "service", "installations", "orders", "priceList"].includes(c)); }
+function canRead(c) { return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads", "lost", "quotations", "service", "installations", "orders", "priceList", "completedService", "completedProjects"].includes(c)); }
 function canCreate(c) {
+  if (c === "completedProjects") c = "projects";
+  if (c === "completedService") c = "service";
   if (isAdmin()) return true;
-  if (role() === "manager") return ["customers", "followups", "projects", "quotations", "leads", "lost", "service", "installations", "orders", "priceList"].includes(c);
-  return role() === "staff" && ["followups", "leads", "lost", "service", "installations", "orders", "priceList"].includes(c);
+  if (role() === "manager") return ["customers", "followups", "projects", "quotations", "leads", "lost", "service", "installations", "orders", "priceList", "completedService", "completedProjects"].includes(c);
+  return role() === "staff" && ["followups", "leads", "lost", "service", "installations", "orders", "priceList", "completedService", "completedProjects"].includes(c);
 }
 function canUpdate(c) { return canCreate(c); }
-function canDelete(c) { return isAdmin() || (role() === "manager" && c !== "payments"); }
+function canDelete(c) { if (c === "completedProjects") c = "projects"; if (c === "completedService") c = "service"; return isAdmin() || (role() === "manager" && c !== "payments"); }
 function showMessage(message) { if (el("records")) el("records").textContent = message; }
 function escapeHtml(value) {
   return String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
@@ -76,7 +81,7 @@ function updateDashboard() {
   const allowed = Object.keys(defs).filter(canRead);
   if (!allowed.includes(tab)) tab = allowed[0] || "customers";
   document.querySelectorAll("nav button[data-tab]").forEach(button => button.classList.toggle("active", button.dataset.tab === tab));
-  if (el("add")) el("add").hidden = !canCreate(tab);
+  if (el("add")) el("add").hidden = !canCreate(tab) || ["completedProjects", "completedService", "lost"].includes(tab);
 }
 
 if (el("loginform")) {
@@ -92,7 +97,7 @@ if (el("logout")) el("logout").onclick = () => auth.signOut();
 function header() {
   if (el("title")) el("title").textContent = defs[tab].title;
   if (el("hint")) el("hint").textContent = defs[tab].hint;
-  if (el("add")) el("add").hidden = !canCreate(tab);
+  if (el("add")) el("add").hidden = !canCreate(tab) || ["completedProjects", "completedService", "lost"].includes(tab);
 }
 if (el("add")) el("add").onclick = () => { if (canCreate(tab)) form(); };
 if (el("cancel")) el("cancel").onclick = () => { if (el("recordform")) el("recordform").hidden = true; };
@@ -126,7 +131,7 @@ function form(record) {
     const value = r[key] == null ? "" : r[key];
     let control;
     if (type === "location") control = `<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="f_${key}" type="text" value="${escapeHtml(value)}" placeholder="GPS coordinates or Google Maps link" style="flex:1;min-width:180px"><button type="button" id="getLocation" class="secondary">Use current location</button></div><small>Allow location access when your browser asks.</small>`;
-    else if (type === "photo") control = `<input id="f_${key}" type="file" accept="image/*"><small>Only one photo. It will be compressed before saving.</small>${value ? `<div><img src="${value}" alt="Site photo" style="max-width:150px;max-height:110px;margin-top:8px;border-radius:8px"></div>` : ""}`;
+    else if (type === "photo") control = `<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="f_${key}" type="file" accept="image/*"><button type="button" id="camera_${key}" class="secondary">Open Camera</button><input id="cameraInput_${key}" type="file" accept="image/*" capture="environment" hidden></div><small>Choose File or Open Camera. Only one photo will be saved.</small>${value ? `<div><img src="${value}" alt="Site photo" style="max-width:150px;max-height:110px;margin-top:8px;border-radius:8px"></div>` : ""}`;
     else if (type === "textarea") control = `<textarea id="f_${key}" ${required ? "required" : ""}>${escapeHtml(value)}</textarea>`;
     else if (type === "select") control = `<select id="f_${key}" ${required ? "required" : ""}><option value="">Choose…</option>${options.map(option => `<option value="${escapeHtml(option)}" ${value === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`;
     else control = `<input id="f_${key}" type="${type}" value="${escapeHtml(value)}" ${required ? "required" : ""}>`;
@@ -161,6 +166,12 @@ function form(record) {
       categoryBoxes.forEach(box => { box.checked = allBox.checked; syncCategory(box); });
     });
   }
+  for (const [key, , type] of defs[tab].fields) {
+    if (type !== "photo") continue;
+    const cameraButton = el("camera_" + key);
+    const cameraInput = el("cameraInput_" + key);
+    if (cameraButton && cameraInput) cameraButton.onclick = () => cameraInput.click();
+  }
   const locationButton = el("getLocation");
   if (locationButton) locationButton.onclick = () => {
     const target = el("f_location");
@@ -182,6 +193,16 @@ function form(record) {
   if (el("formmsg")) el("formmsg").textContent = "";
 }
 
+async function syncSourceFollowup(recordId, sourceTab, data) {
+  const date = String(data.dueDate || data.nextFollowUpDate || "").slice(0, 10);
+  if (!date) return;
+  const customerName = data.customerName || data.name || "";
+  const linked = await db.collection("followups").where("companyId", "==", company).where("sourceRecordId", "==", recordId).limit(1).get();
+  const followup = { companyId: company, moduleType: "followups", customerName, phone: data.phone || "", dueDate: date, nextFollowUpDate: date, status: "Pending", notes: data.followupRemarks || data.remarks || data.notes || "Follow-up", sourceRecordId: recordId, sourceCollection: storageCollection(sourceTab), sourceModuleType: moduleType(sourceTab), location: data.location || "", sitePhotoData: data.sitePhotoData || "", updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
+  if (linked.empty) { followup.createdAt = firebase.firestore.FieldValue.serverTimestamp(); await db.collection("followups").add(followup); }
+  else await linked.docs[0].ref.update(followup);
+}
+
 if (el("recordform")) {
   el("recordform").onsubmit = async e => {
     e.preventDefault();
@@ -191,7 +212,9 @@ if (el("recordform")) {
     for (const [key, , type] of defs[tab].fields) {
       const input = el("f_" + key);
       if (type === "photo") {
-        data[key] = input && input.files && input.files[0] ? await compressPhoto(input.files[0]) : (id && rows.find(r => r.id === id) ? (rows.find(r => r.id === id)[key] || "") : "");
+        const cameraInput = el("cameraInput_" + key);
+        const photoFile = (input && input.files && input.files[0]) || (cameraInput && cameraInput.files && cameraInput.files[0]);
+        data[key] = photoFile ? await compressPhoto(photoFile) : (id && rows.find(r => r.id === id) ? (rows.find(r => r.id === id)[key] || "") : "");
       } else {
         const value = input ? input.value.trim() : "";
         data[key] = type === "number" ? (value ? Number(value) : 0) : value;
@@ -209,14 +232,24 @@ if (el("recordform")) {
       data.amount = data.quotationItems.reduce((sum, item) => sum + item.amount, 0);
     }
     try {
-      if (tab === "leads") {
+      if (tab === "leads" && !id) {
+        data.moduleType = "lead";
         data.status = "Pending";
-        data.notes = "New lead transferred automatically";
         data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
-        await db.collection("followups").add(data);
-        el("formmsg").textContent = "Lead added to Follow-up Customers.";
+        const batch = db.batch();
+        const leadRef = db.collection("customers").doc();
+        const followupRef = db.collection("followups").doc();
+        data.sourceLeadId = leadRef.id;
+        batch.set(leadRef, data);
+        batch.set(followupRef, { companyId: company, moduleType: "followups", customerName: data.customerName || "", phone: data.phone || "", dueDate: data.dueDate || "", nextFollowUpDate: data.dueDate || "", status: "Pending", notes: "New lead follow-up", sourceRecordId: leadRef.id, sourceCollection: "customers", sourceModuleType: "lead", sourceLeadId: leadRef.id, location: data.location || "", sitePhotoData: data.sitePhotoData || "", createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        await batch.commit();
+        el("formmsg").textContent = "Lead saved and added to Follow-up Customers.";
       } else if (id) await coll().doc(id).update(data);
-      else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); await coll().add(data); }
+      else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); const newRef = await coll().add(data); el("recordform").dataset.id = newRef.id; }
+      if (["leads", "followups", "quotations", "customers", "projects", "service", "installations", "orders"].includes(tab) && data.dueDate) {
+        const savedId = id || el("recordform").dataset.id;
+        if (savedId && tab !== "followups") await syncSourceFollowup(savedId, tab, data);
+      }
       el("recordform").hidden = true;
       await load();
     } catch (x) { el("formmsg").textContent = err(x); }
@@ -282,7 +315,7 @@ function quotationEditor(record) {
 function render() {
   const records = el("records");
   if (!records) return;
-  if (!rows.length) {
+  if (!rows.length && tab !== "payments") {
     records.innerHTML = '<div class="empty">No records yet. Click + Add new to create your first record.</div>';
     return;
   }
@@ -291,8 +324,8 @@ function render() {
     ? [...rows].sort((a, b) => String(a.dueDate || a.nextFollowUpDate || "").localeCompare(String(b.dueDate || b.nextFollowUpDate || "")))
     : rows;
   records.innerHTML = displayRows.map(record => {
-    const titleKey = tab === "quotations" ? "customerName" : (tab === "projects" ? "customerName" : fields[0][0]);
-    const title = escapeHtml(record[titleKey] || (tab === "projects" ? (record.name || record.projectName) : (tab === "quotations" ? record.quotationNo : record.customerName)) || "Untitled");
+    const titleKey = tab === "quotations" ? "customerName" : (["projects", "completedProjects"].includes(tab) ? "customerName" : fields[0][0]);
+    const title = escapeHtml(record[titleKey] || (["projects", "completedProjects"].includes(tab) ? (record.name || record.projectName) : (tab === "quotations" ? record.quotationNo : record.customerName)) || "Untitled");
     const secondaryValue = (tab === "followups" || tab === "customers")
       ? (record.createdAt && typeof record.createdAt.toDate === "function"
           ? record.createdAt.toDate().toLocaleDateString("en-CA")
@@ -304,27 +337,32 @@ function render() {
     const quotationPdfLink = tab === "quotations" && record.quotationPdfLink ? `<div style="margin-top:7px"><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View / Download Quotation PDF</a></div>` : "";
     const editButton = canUpdate(tab) ? `<button type="button" data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
     const deleteButton = canDelete(tab) ? `<button type="button" data-del="${escapeHtml(record.id)}">Delete</button>` : "";
-    const quoteButton = tab === "followups" && canUpdate(tab) ? `<button type="button" data-quote="${escapeHtml(record.id)}">Quote</button>` : "";
-    const lostButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
-    const clearButton = ["followups", "service", "installations", "orders", "customers", "projects", "quotations"].includes(tab) && canUpdate(tab) ? `<button type="button" data-clear-followup="${escapeHtml(record.id)}">Clear</button>` : "";
+    const quoteButton = (["followups", "customers", "projects", "quotations"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-quote="${escapeHtml(record.id)}">${tab === "followups" ? "Quote" : "New Quote"}</button>` : "";
+    const lostButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
+    const clearButton = ["followups", "service", "installations", "orders", "customers", "projects", "quotations", "leads"].includes(tab) && canUpdate(tab) ? `<button type="button" data-clear-followup="${escapeHtml(record.id)}">Clear</button>` : "";
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
-    const viewButton = (["followups", "customers", "projects", "quotations", "service", "installations", "orders", "priceList"].includes(tab)) ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
+    const viewButton = (["followups", "customers", "projects", "completedProjects", "quotations", "service", "completedService", "installations", "orders", "priceList", "leads", "lost"].includes(tab)) ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
     const paymentButton = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<button type="button" data-payment-toggle="${escapeHtml(record.id)}">Add Payment</button>` : "";
     const paymentDetailsButton = (tab === "customers" || tab === "projects") ? `<button type="button" data-payment-details="${escapeHtml(record.id)}">Payment Details</button>` : "";
+    const completeButton = (["service", "installations", "orders"].includes(tab) && canUpdate(tab)) ? `<button type="button" data-complete="${escapeHtml(record.id)}">Complete</button>` : "";
     const statusButton = tab === "projects" && canUpdate("projects") ? `<button type="button" data-status-toggle="${escapeHtml(record.id)}">Status</button>` : "";
     const statusForm = tab === "projects" && canUpdate("projects") ? `<form data-status-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:360px"><label style="display:block;margin:8px 0">Project Status<select name="status" required style="display:block;width:100%;padding:8px;margin-top:4px"><option value="Enquiry" ${record.status === "Enquiry" ? "selected" : ""}>Enquiry</option><option value="Planning" ${record.status === "Planning" ? "selected" : ""}>Planning</option><option value="In progress" ${record.status === "In progress" ? "selected" : ""}>In progress</option><option value="Completed" ${record.status === "Completed" ? "selected" : ""}>Completed</option><option value="On hold" ${record.status === "On hold" ? "selected" : ""}>On hold</option></select></label><button type="submit">Save Status</button> <button type="button" data-status-cancel="${escapeHtml(record.id)}">Cancel</button><small data-status-msg style="display:block;margin-top:6px"></small></form>` : "";
     const paymentDetailsPanel = (tab === "customers" || tab === "projects") ? `<div data-payment-details-panel="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px"><b>Payment Details</b><div data-payment-details-content>Loading…</div></div>` : "";
     const paymentForm = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<form data-payment-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Customer Payment</b><label style="display:block;margin:8px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:8px 0">Transaction Reference (optional)<input name="reference" type="text" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button> <button type="button" data-payment-cancel="${escapeHtml(record.id)}">Cancel</button><small data-payment-msg style="display:block;margin-top:6px"></small></form>` : "";
-    const nextFollowupButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Add Next Follow-up Date</button>` : "";
-    const nextFollowupForm = (["followups", "quotations", "service", "installations", "orders", "customers", "projects"].includes(tab)) && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark<textarea name="nextRemark" required placeholder="Enter follow-up remark" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
-    const fullDetails = (["followups", "customers", "projects", "quotations", "service", "installations", "orders", "priceList"].includes(tab)) ? `
+    const nextFollowupButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Add Next Follow-up Date</button>` : "";
+    const nextFollowupForm = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark<textarea name="nextRemark" required placeholder="Enter follow-up remark" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
+    const fullDetails = (["followups", "customers", "projects", "completedProjects", "quotations", "service", "completedService", "installations", "orders", "priceList", "leads", "lost"].includes(tab)) ? `
       <div style="margin-top:8px;display:grid;gap:5px">
-        ${tab === "projects" ? `<div><b>Customer Name:</b> ${escapeHtml(record.customerName || "—")}</div><div><b>Project Name:</b> ${escapeHtml(record.name || record.projectName || "—")}</div><div><b>Category:</b> ${escapeHtml(record.service || record.quotationType || record.category || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
+        ${(tab === "projects" || tab === "completedProjects") ? `<div><b>Customer Name:</b> ${escapeHtml(record.customerName || "—")}</div><div><b>Project Name:</b> ${escapeHtml(record.name || record.projectName || "—")}</div><div><b>Category:</b> ${escapeHtml(record.service || record.quotationType || record.category || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
         ${record.phone ? `<div><b>Phone:</b> ${escapeHtml(record.phone)}</div>` : ""}
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
         ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
         ${record.enquiryDate ? `<div><b>Enquiry Date:</b> ${escapeHtml(record.enquiryDate)}</div>` : ""}
-        ${record.address || record.siteAddress ? `<div><b>Site Address:</b> ${escapeHtml(record.address || record.siteAddress)}</div>` : ""}
+        ${record.address || record.siteAddress || record.serviceAddress ? `<div><b>Address:</b> ${escapeHtml(record.address || record.siteAddress || record.serviceAddress)}</div>` : ""}
+        ${record.segment ? `<div><b>Segment:</b> ${escapeHtml(record.segment)}</div>` : ""}
+        ${record.amount != null ? `<div><b>Amount:</b> ₹${Number(record.amount || 0).toLocaleString("en-IN")}</div>` : ""}
+        ${record.company ? `<div><b>Company:</b> ${escapeHtml(record.company)}</div>` : ""}
+        ${record.locationLink ? `<div><a href="${escapeHtml(record.locationLink)}" target="_blank" rel="noopener">📍 Company Location</a></div>` : ""}
         ${record.dueDate || record.nextFollowUpDate ? `<div><b>Next Follow-up Date:</b> ${escapeHtml(record.dueDate || record.nextFollowUpDate)}</div>` : ""}
         ${record.reminder ? `<div><b>Reminder:</b> ${escapeHtml(record.reminder)}</div>` : ""}
         ${record.status || record.followupStatus ? `<div><b>Follow-up Status:</b> ${escapeHtml(record.followupStatus || record.status)}</div>` : ""}
@@ -337,15 +375,20 @@ function render() {
         ${record.quotationPdfLink ? `<div><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View Quotation PDF</a></div>` : ""}
         ${tab === "quotations" ? `<div><b>Quotation Categories:</b> ${escapeHtml((Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => item.category).join(", ") : (record.quotationType || "Not selected")))}</div>${Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => `<div>${escapeHtml(item.category)}: ₹${Number(item.amount || 0).toLocaleString("en-IN")}</div>`).join("") : ""}` : ""}
       </div>` : "";
-    const details = (tab === "followups" || tab === "customers" || tab === "projects" || tab === "quotations")
+    const details = (["followups", "customers", "projects", "completedProjects", "completedService", "quotations", "leads", "lost"].includes(tab))
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
     const phoneLine = (tab === "followups" || tab === "customers") && record.phone ? `<div style="margin-top:4px;font-size:13px;color:#64748b">${escapeHtml(record.phone)}</div>` : "";
-    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${viewButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}${details}</div>`;
-  }).join("");
+    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:row;align-items:center;gap:0;flex-wrap:wrap"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button><small style="display:inline-block;margin-left:40px;white-space:nowrap;color:#64748b">${secondary}</small></div>${phoneLine}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${viewButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${completeButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}${details}</div>`;
+  }).join("") || (tab === "payments" ? '<div class="empty">No payment records yet.</div>' : '<div class="empty">No records yet.</div>');
 
   if (tab === "payments") {
-    records.insertAdjacentHTML("afterbegin", '<div id="completedProjectPayments" class="balance-summary"><h3>Completed Projects – Payment Details</h3><p>Loading completed projects…</p></div><div id="customerBalances" class="balance-summary"><h3>Completed Projects – Customer-wise Balance</h3><p>Loading balances…</p></div>');
+    records.insertAdjacentHTML("afterbegin", '<div id="allProjectBalances" class="balance-summary"><h3>All Projects – Pending Payment Details</h3><p>Loading balances…</p></div><div id="completedProjectPayments" class="balance-summary"><h3>Completed Projects – Payment Details</h3><p>Loading completed projects…</p></div><div id="customerBalances" class="balance-summary"><h3>Completed Projects – Customer-wise Balance</h3><p>Loading balances…</p></div>');
+    getAllProjectBalanceSummary().then(items => {
+      const panel = el("allProjectBalances");
+      if (!panel) return;
+      panel.innerHTML = '<h3>All Projects – Pending Payment Details</h3>' + (items.length ? items.map(item => `<div class="record"><div class="record-info"><b>${escapeHtml(item.customerName)}</b><small>${escapeHtml(item.projectName)} · Project Amount: ₹${item.projectAmount.toLocaleString("en-IN")} · Total Paid: ₹${item.received.toLocaleString("en-IN")}</small></div><div class="record-actions"><b>Balance: ₹${item.balance.toLocaleString("en-IN")}</b></div></div>`).join("") : "<p>No project balances available.</p>");
+    }).catch(error => { const panel = el("allProjectBalances"); if (panel) panel.innerHTML = '<h3>All Projects – Pending Payment Details</h3><p>' + escapeHtml(err(error)) + '</p>'; });
     getCompletedProjectPayments().then(items => {
       const panel = el("completedProjectPayments");
       if (!panel) return;
@@ -398,7 +441,7 @@ function render() {
   records.querySelectorAll("[data-next-form]").forEach(form => {
     form.onsubmit = async event => {
       event.preventDefault();
-      if (!(["followups", "quotations", "service", "installations", "orders", "customers", "projects"].includes(tab)) || !canUpdate(tab)) return;
+      if (!(["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) || !canUpdate(tab)) return;
       const recordId = form.dataset.nextForm;
       const date = form.elements.nextDate.value;
       const remark = form.elements.nextRemark.value.trim();
@@ -467,6 +510,18 @@ function render() {
   });
 
 
+
+  records.querySelectorAll("[data-complete]").forEach(button => {
+    button.onclick = async () => {
+      if (!( ["service", "installations", "orders"].includes(tab) ) || !canUpdate(tab)) return;
+      if (!confirm("Mark this record as Completed?")) return;
+      try {
+        await db.collection(storageCollection(tab)).doc(button.dataset.complete).update({ status: "Completed", completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        await load();
+        alert("Marked as completed.");
+      } catch (error) { alert(err(error)); }
+    };
+  });
 
   records.querySelectorAll("[data-status-toggle]").forEach(button => {
     button.onclick = () => {
@@ -560,6 +615,7 @@ function render() {
       try {
         await db.collection("payments").doc(paymentId).delete();
         await load();
+        updateMonthlyCollection();
         alert("Payment deleted successfully. Balance updated.");
       } catch (error) {
         deleteButton.disabled = false;
@@ -597,6 +653,7 @@ function render() {
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           });
           await load();
+          updateMonthlyCollection();
           alert("Payment details updated successfully.");
         } catch (error) {
           form.querySelector("[data-edit-payment-msg]").textContent = err(error);
@@ -672,7 +729,8 @@ function render() {
   });
   records.querySelectorAll("[data-quote]").forEach(button => {
     button.onclick = async () => {
-      if (tab !== "followups" || !canUpdate("followups")) return;
+      if (!( ["followups", "customers", "projects", "quotations"].includes(tab) ) || !canUpdate(tab)) return;
+      const sourceTab = tab;
       const record = rows.find(item => item.id === button.dataset.quote);
       if (!record) return;
       if (!confirm(`Move ${record.customerName || "this customer"} to Total Quotations?`)) return;
@@ -680,21 +738,21 @@ function render() {
         const now = new Date();
         const quoteNo = "Q-" + now.getTime();
         await db.collection("quotations").add({
-          companyId: company, quotationNo: quoteNo, customerName: record.customerName || "",
+          companyId: company, moduleType: "quotation", quotationNo: quoteNo, customerName: record.customerName || record.name || "",
           phone: record.phone || "", email: record.email || "", date: todayKey(), amount: 0, status: "Draft",
-          service: record.service || record.interestedService || "", interestedService: record.interestedService || record.service || "",
-          siteAddress: record.siteAddress || record.address || "", address: record.address || record.siteAddress || "",
+          service: record.service || record.interestedService || record.segment || "", interestedService: record.interestedService || record.service || record.segment || "",
+          siteAddress: record.siteAddress || record.address || record.serviceAddress || "", address: record.address || record.siteAddress || record.serviceAddress || "",
           enquiryDate: record.enquiryDate || record.addedDate || record.createdDate || "",
           dueDate: record.dueDate || record.nextFollowUpDate || "", nextFollowUpDate: record.nextFollowUpDate || record.dueDate || "",
           reminder: record.reminder || "", followupStatus: record.status || "", followupRemarks: record.notes || record.remarks || "",
-          location: record.location || "", sitePhotoData: record.sitePhotoData || "",
-          notes: ["Transferred from Follow-ups.", record.notes || record.remarks || ""].filter(Boolean).join(" "),
-          sourceFollowupId: record.id, sourceLeadId: record.sourceLeadId || "", createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          location: record.location || "", sitePhotoData: record.sitePhotoData || "", sourceCollection: sourceTab, sourceRecordId: record.id,
+          notes: [`Created from ${defs[sourceTab].title}.`, record.notes || record.remarks || ""].filter(Boolean).join(" "),
+          sourceFollowupId: sourceTab === "followups" ? record.id : "", sourceLeadId: record.sourceLeadId || "", createdAt: firebase.firestore.FieldValue.serverTimestamp(),
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
-        await db.collection("followups").doc(record.id).delete();
+        if (sourceTab === "followups") await db.collection("followups").doc(record.id).update({ status: "Completed", completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
         await load();
-        alert("Customer details moved to Total Quotations as a Draft. Add quotation amount and details there.");
+        alert("New Draft quotation created. Original customer record has been kept.");
       } catch (x) { alert(err(x)); }
     };
   });
@@ -770,7 +828,7 @@ function render() {
         const batch = db.batch();
         batch.set(customerRef, customerData);
         batch.set(projectRef, projectData);
-        batch.delete(db.collection("quotations").doc(sourceQuotationId));
+        batch.update(db.collection("quotations").doc(sourceQuotationId), { status: "Converted", convertedCustomerId: customerRef.id, convertedProjectId: projectRef.id, convertedAt: now, updatedAt: now });
         await batch.commit();
         await load();
         alert("Success! Full customer details added to Customers and a new project created in Active Projects.");
@@ -780,7 +838,7 @@ function render() {
 
   records.querySelectorAll("[data-lost]").forEach(button => {
     button.onclick = async () => {
-      if (!(["followups", "quotations", "service", "installations", "orders", "customers", "projects"].includes(tab)) || !canUpdate(tab)) return;
+      if (!(["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) || !canUpdate(tab)) return;
       const sourceTab = tab;
       const record = rows.find(item => item.id === button.dataset.lost);
       if (!record) return;
@@ -788,13 +846,20 @@ function render() {
       if (remark === null) return;
       if (!remark.trim()) { alert("Lost remark is required."); return; }
       try {
-        await db.collection("lost").add({
-          ...record, companyId: company, customerName: record.customerName || record.name || "", phone: record.phone || "",
-          service: record.service || record.interestedService || record.segment || "", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(),
-          createdAt: record.createdAt || firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          sourceRecordId: record.id, sourceCollection: sourceTab
-        });
-        await db.collection(storageCollection(sourceTab)).doc(record.id).delete();
+        const lostData = { ...record, moduleType: "lost", companyId: company, customerName: record.customerName || record.name || "", phone: record.phone || "", service: record.service || record.interestedService || record.segment || "", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(), createdAt: record.createdAt || firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp(), sourceRecordId: record.id, sourceCollection: sourceTab };
+        delete lostData.id;
+        if (storageCollection(sourceTab) === "customers") await db.collection("customers").doc(record.id).update({ moduleType: "lost", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(), sourceCollection: sourceTab, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        else {
+          const batch = db.batch();
+          const lostRef = db.collection("customers").doc();
+          batch.set(lostRef, lostData);
+          const sourceRef = db.collection(storageCollection(sourceTab)).doc(record.id);
+          if (sourceTab === "followups") batch.update(sourceRef, { status: "Completed", completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+          else batch.update(sourceRef, { status: "Lost", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+          await batch.commit();
+        }
+        const linkedFollowups = await db.collection("followups").where("companyId", "==", company).where("sourceRecordId", "==", record.id).limit(5).get();
+        for (const followupDoc of linkedFollowups.docs) await followupDoc.ref.update({ status: "Completed", completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
         await load();
         alert("Customer moved to Lost with the remark.");
       } catch (x) { alert(err(x)); }
@@ -873,6 +938,23 @@ async function getBalanceSummary() {
     balance: Math.max(0, item.projectAmount - item.received)
   })).filter(item => item.projectAmount > 0 || item.received > 0)
     .sort((a, b) => b.balance - a.balance);
+}
+
+async function getAllProjectBalanceSummary() {
+  const [projectSnap, paymentSnap] = await Promise.all([
+    db.collection("projects").where("companyId", "==", company).get(),
+    db.collection("payments").where("companyId", "==", company).get()
+  ]);
+  const payments = paymentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+  return projectSnap.docs.map(doc => {
+    const project = { id: doc.id, ...doc.data() };
+    const customerName = String(project.customerName || "Unknown customer").trim();
+    const projectName = String(project.name || project.projectName || "Project").trim();
+    const matched = payments.filter(payment => (payment.projectId && payment.projectId === project.id) || (!payment.projectId && customerName && String(payment.customerName || "").trim().toLowerCase() === customerName.toLowerCase()));
+    const received = matched.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+    const projectAmount = Number(project.value || project.amount || 0);
+    return { id: project.id, customerName, projectName, projectAmount, received, balance: Math.max(0, projectAmount - received), status: project.status || "" };
+  }).filter(item => item.balance > 0).sort((a, b) => b.balance - a.balance);
 }
 
 async function getCompletedProjectPayments() {
@@ -967,6 +1049,7 @@ async function renderMonthlySalesProjects() {
         };
         await db.collection("projects").doc(id).update(update);
         await updateMonthlySales();
+        await load();
         await renderMonthlySalesProjects();
         if (String(status).trim().toLowerCase() !== "completed") alert("Project status updated. It has moved back to Active Projects.");
         else alert("Completed project details updated successfully.");
@@ -978,6 +1061,46 @@ async function renderMonthlySalesProjects() {
   } catch (error) {
     list.textContent = err(error);
   }
+}
+
+async function renderMonthlyCollectionHistory() {
+  const panel = el("monthlyCollectionDetails");
+  const list = el("monthlyCollectionList");
+  if (!panel || !list) return;
+  panel.hidden = false;
+  list.textContent = "Loading payments…";
+  try {
+    const snapshot = await db.collection("payments").where("companyId", "==", company).get();
+    const payments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    const grouped = {};
+    payments.forEach(payment => {
+      const monthKey = String(payment.date || "").slice(0, 7) || "Unknown";
+      if (!grouped[monthKey]) grouped[monthKey] = [];
+      grouped[monthKey].push(payment);
+    });
+    const keys = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
+    if (!keys.length) { list.innerHTML = "<p>No customer payments recorded yet.</p>"; return; }
+    list.innerHTML = keys.map(key => {
+      const items = grouped[key];
+      const total = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const label = key === "Unknown" ? key : new Date(Number(key.slice(0,4)), Number(key.slice(5,7))-1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+      return `<section class="monthly-sales-month" style="margin:14px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px"><h3>${escapeHtml(label)} <span style="float:right">₹${total.toLocaleString("en-IN")}</span></h3>${items.map(item => `<div class="record"><div class="record-info"><b>${escapeHtml(item.customerName || "Customer")}</b><small>${escapeHtml(item.projectName || "")} · ${escapeHtml(item.date || "")} · ${escapeHtml(item.method || "")}</small></div><div class="record-actions"><b>₹${Number(item.amount || 0).toLocaleString("en-IN")}</b></div></div>`).join("")}</section>`;
+    }).join("");
+  } catch (error) { list.textContent = err(error); }
+}
+
+async function updateMonthlyCollection() {
+  const target = el("monthlyCollection");
+  if (!target) return;
+  try {
+    const snapshot = await db.collection("payments").where("companyId", "==", company).get();
+    const month = todayKey().slice(0, 7);
+    const total = snapshot.docs.reduce((sum, doc) => {
+      const payment = doc.data();
+      return String(payment.date || "").slice(0, 7) === month ? sum + Number(payment.amount || 0) : sum;
+    }, 0);
+    target.textContent = "₹" + total.toLocaleString("en-IN");
+  } catch (error) { target.textContent = "–"; }
 }
 
 async function updateMonthlySales() {
@@ -1011,32 +1134,28 @@ async function load() {
     if (thisLoad !== loadVersion || loadingTab !== tab) return;
     rows = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(record => {
       const type = record.moduleType || (storageCollection(loadingTab) === "customers" ? "customer" : storageCollection(loadingTab) === "quotations" ? "quotation" : loadingTab);
+      if (loadingTab === "leads" || loadingTab === "lost") return type === moduleType(loadingTab);
       return type === moduleType(loadingTab);
     });
-    if (loadingTab === "projects") {
-      rows = rows.filter(record => String(record.status || "").trim().toLowerCase() !== "completed");
-    }
+    if (loadingTab === "projects") rows = rows.filter(record => !["completed", "lost"].includes(String(record.status || "").trim().toLowerCase()));
+    if (loadingTab === "completedProjects") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
+    if (loadingTab === "completedService") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
+    if (["service", "installations", "orders"].includes(loadingTab)) rows = rows.filter(record => String(record.status || "").trim().toLowerCase() !== "completed");
     if (loadingTab === "followups" && onlyRecent) {
       rows = rows.filter(record => {
         const status = String(record.status || "").trim().toLowerCase();
         const due = localDateKey(record.dueDate || record.nextFollowUpDate);
-        return (due === yesterdayKey() || due === todayKey()) && status !== "completed";
+        return due === todayKey() && status !== "completed";
       });
-      // Today's follow-ups first, followed by yesterday's unfinished work.
-      rows.sort((a, b) => {
-        const dateA = localDateKey(a.dueDate || a.nextFollowUpDate);
-        const dateB = localDateKey(b.dueDate || b.nextFollowUpDate);
-        return dateB.localeCompare(dateA);
-      });
-      if (el("title")) el("title").textContent = "Yesterday & Today's Follow-ups";
-      if (el("hint")) el("hint").textContent = "Today's work first, then unfinished work from yesterday";
+      rows.sort((a, b) => String(a.customerName || "").localeCompare(String(b.customerName || "")));
+      if (el("title")) el("title").textContent = "Today's Follow-ups";
+      if (el("hint")) el("hint").textContent = "All categories due today; clear only marks the follow-up completed.";
     }
     if (thisLoad !== loadVersion || loadingTab !== tab) return;
     render();
 
-    for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["quotations", "quotations"], ["payments", "payments"], ["lost", "lost"], ["service", "service"], ["installations", "installations"], ["orders", "orders"], ["priceList", "priceList"]]) {
+    for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["quotations", "quotations"], ["payments", "payments"], ["lost", "lost"], ["service", "service"], ["completedService", "completedService"], ["completedProjects", "completedProjects"], ["installations", "installations"], ["orders", "orders"], ["priceList", "priceList"]]) {
       if (!canRead(collection) || !el(countId)) continue;
-      if (collection === "leads") { el(countId).textContent = "0"; continue; }
       try {
         const countSnapshot = await db.collection(storageCollection(collection)).where("companyId", "==", company).get();
         const countDocs = countSnapshot.docs.filter(doc => { const d = doc.data(); const type = d.moduleType || (storageCollection(collection) === "customers" ? "customer" : storageCollection(collection) === "quotations" ? "quotation" : collection); return type === moduleType(collection); });
@@ -1046,13 +1165,15 @@ async function load() {
             const data = doc.data();
             const status = String(data.status || "").trim().toLowerCase();
             const due = localDateKey(data.dueDate || data.nextFollowUpDate);
-            return (due === yesterdayKey() || due === todayKey()) && status !== "completed";
+            return due === todayKey() && status !== "completed";
           }).length;
           el(countId).textContent = todayCount;
         } else if (collection === "projects") {
-          el(countId).textContent = countDocs.filter(doc =>
-            String(doc.data().status || "").trim().toLowerCase() !== "completed"
-          ).length;
+          el(countId).textContent = countDocs.filter(doc => !["completed", "lost"].includes(String(doc.data().status || "").trim().toLowerCase())).length;
+        } else if (collection === "completedProjects" || collection === "completedService") {
+          el(countId).textContent = countDocs.filter(doc => String(doc.data().status || "").trim().toLowerCase() === "completed").length;
+        } else if (["service", "installations", "orders"].includes(collection)) {
+          el(countId).textContent = countDocs.filter(doc => String(doc.data().status || "").trim().toLowerCase() !== "completed").length;
         } else {
           el(countId).textContent = countDocs.length;
         }
@@ -1093,6 +1214,7 @@ auth.onAuthStateChanged(async currentUser => {
     }
     updateDashboard();
     updateMonthlySales();
+    updateMonthlyCollection();
     await load();
   } catch (e) {
     showMessage(err(e));
@@ -1112,6 +1234,12 @@ if (monthlySalesCard) {
   monthlySalesCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); renderMonthlySalesProjects(); } };
 }
 if (el("closeMonthlySales")) el("closeMonthlySales").onclick = () => { if (el("monthlySalesDetails")) el("monthlySalesDetails").hidden = true; };
+const monthlyCollectionCard = el("monthlyCollectionCard");
+if (monthlyCollectionCard) {
+  monthlyCollectionCard.onclick = () => renderMonthlyCollectionHistory();
+  monthlyCollectionCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); renderMonthlyCollectionHistory(); } };
+}
+if (el("closeMonthlyCollection")) el("closeMonthlyCollection").onclick = () => { if (el("monthlyCollectionDetails")) el("monthlyCollectionDetails").hidden = true; };
 
 // Dashboard card navigation
 const dashboardPanel = document.querySelector("#dashboard .panel");

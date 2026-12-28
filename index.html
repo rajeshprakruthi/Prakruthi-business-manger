@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#102747"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prakruthi Business Manager</title><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"></head>
+<meta name="theme-color" content="#102747"><link rel="icon" type="image/png" href="./launchericon-192x192.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prakruthi Business Manager</title><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="styles.css"></head>
 <body><header><div class="brand"><b>PRAKRUTHI</b><small>BUSINESS MANAGER</small></div><div id="userbar" hidden><span id="useremail"></span> <button id="logout">Sign out</button></div></header>
 <main><section id="login" class="login"><div class="card"><p class="gold">PRAKRUTHI WORKSPACE</p><h1>Business, organised.</h1><p>Sign in with your Firebase Authentication account.</p><form id="loginform"><label>Email<input id="email" type="email" required></label><label>Password<input id="password" type="password" required></label><button class="primary">Sign in</button><p id="loginmsg"></p></form><small>Account creation is managed in Firebase Authentication.</small></div></section>
 <section id="dashboard" hidden><p class="gold">PRAKRUTHI WORKSPACE</p><h1>Dashboard</h1><p class="muted">Customers, follow-ups, projects and payments in one place.</p>
@@ -10,10 +10,12 @@
   <div class="stat-card" data-open-tab="followups">Follow-up Customers<strong id="followupCustomers">0</strong></div>
   <div class="stat-card" data-open-tab="customers">Customers<strong id="customers">0</strong></div>
   <div class="stat-card" data-open-tab="projects">Active Projects<strong id="projects">0</strong></div>
+  <div class="stat-card" data-open-tab="completedProjects">Completed Projects<strong id="completedProjects">0</strong></div>
   <div class="stat-card" data-open-tab="quotations">Total Quotations<strong id="quotations">0</strong></div>
   <div class="stat-card" id="monthlySalesCard" role="button" tabindex="0" style="cursor:pointer">Monthly Sales<strong id="monthlySales">₹0</strong><small>Click to view completed projects</small></div>
-  <div class="stat-card">Monthly Collection<strong id="monthlyCollection">₹0</strong></div>
+  <div class="stat-card" id="monthlyCollectionCard" role="button" tabindex="0" style="cursor:pointer">Monthly Collection<strong id="monthlyCollection">₹0</strong><small>Click to view month-wise payments</small></div>
   <div class="stat-card" data-open-tab="service">Service<strong id="service">0</strong></div>
+  <div class="stat-card" data-open-tab="completedService">Completed Service<strong id="completedService">0</strong></div>
   <div class="stat-card" data-open-tab="installations">New Installation<strong id="installations">0</strong></div>
   <div class="stat-card" data-open-tab="payments">Total Balance Payment<strong id="outstanding">₹0</strong></div>
   <div class="stat-card" data-open-tab="orders">Order<strong id="orders">0</strong></div>
@@ -21,8 +23,9 @@
   <div class="stat-card" data-open-tab="payments">Payments<strong id="payments">0</strong></div>
   <div class="stat-card" data-open-tab="lost">Lost<strong id="lost">0</strong></div>
 </div>
+<div id="monthlyCollectionDetails" class="panel" hidden style="margin:14px 0"><div class="panelhead"><div><h2>Monthly Collection – Month-wise History</h2><p class="muted">All customer payments grouped by payment month.</p></div><button type="button" id="closeMonthlyCollection">Close</button></div><div id="monthlyCollectionList">Loading…</div></div>
 <div id="monthlySalesDetails" class="panel" hidden style="margin:14px 0"><div class="panelhead"><div><h2>Monthly Sales – Month-wise History</h2><p class="muted">Completed projects and total sales are grouped by completion month.</p></div><button type="button" id="closeMonthlySales">Close</button></div><div id="monthlySalesProjectList">Loading…</div></div>
-<nav id="tabs" hidden><button data-tab="leads">New Leads</button><button data-tab="customers">Customers</button><button data-tab="followups">Follow-ups</button><button data-tab="projects">Projects</button><button data-tab="quotations">Quotations</button><button data-tab="lost">Lost</button><button data-tab="payments">Payments</button><button data-tab="service">Service</button><button data-tab="installations">New Installation</button><button data-tab="orders">Order</button><button data-tab="priceList">Price List</button></nav>
+<nav id="tabs" hidden><button data-tab="leads">New Leads</button><button data-tab="customers">Customers</button><button data-tab="followups">Follow-ups</button><button data-tab="projects">Projects</button><button data-tab="completedProjects">Completed Projects</button><button data-tab="quotations">Quotations</button><button data-tab="lost">Lost</button><button data-tab="payments">Payments</button><button data-tab="service">Service</button><button data-tab="completedService">Completed Service</button><button data-tab="installations">New Installation</button><button data-tab="orders">Order</button><button data-tab="priceList">Price List</button></nav>
 <div class="panel"><div class="panelhead"><div><h2 id="title">Customers</h2><p id="hint" class="muted">Customer contact records</p></div><button id="add" class="primary">+ Add new</button></div>
 <form id="recordform" hidden><div id="fields" class="fields"></div><div class="actions"><button type="button" id="cancel">Cancel</button><button class="primary">Save record</button></div><p id="formmsg"></p></form><div id="records">Loading…</div></div><p class="foot">Firebase cloud sync · Prakruthi Electrical and Automation</p></section></main>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script><script src="app.js"></script></body></html>
