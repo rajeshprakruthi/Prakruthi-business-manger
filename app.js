@@ -16,7 +16,7 @@ const company = "prakruthi";
 const OWNER_UID = "qZUESmQWLgbd59F4FWot2jVpVFG2";
 
 const defs = {
-  leads: { title: "New Leads", hint: "Add a new enquiry; it will move automatically to Follow-up Customers", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["enquiryDate", "Enquiry date", "date", 1], ["service", "Interested service", "select", 1, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date", 1], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
+  leads: { title: "New Leads", hint: "Add a new enquiry; it will move automatically to Follow-up Customers", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["enquiryDate", "Enquiry date", "date", 1], ["service", "Interested service", "multiselect", 1, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date", 1], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["service", "Interested service", "text"], ["enquiryDate", "Enquiry date", "date"], ["address", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["sitePhotoData", "Site photo (one photo)", "photo"], ["quotationType", "Quotation category", "text"], ["quotationNo", "Quotation number", "text"], ["quotationAmount", "Quotation amount (INR)", "number"], ["quotationDate", "Quotation date", "date"], ["quotationStatus", "Quotation status", "text"], ["followupStatus", "Follow-up status", "text"], ["followupRemarks", "Follow-up remarks", "textarea"], ["notes", "Notes", "textarea"]] },
   followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["dueDate", "Next follow-up date", "date", 1], ["reminder", "Reminder", "datetime-local"], ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]], ["notes", "Remarks", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   projects: { title: "Projects", hint: "Track project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["siteAddress", "Site address", "textarea"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
@@ -134,6 +134,10 @@ function form(record) {
     else if (type === "photo") control = `<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="f_${key}" type="file" accept="image/*"><button type="button" id="camera_${key}" class="secondary">Open Camera</button><input id="cameraInput_${key}" type="file" accept="image/*" capture="environment" hidden></div><small>Choose File or Open Camera. Only one photo will be saved.</small>${value ? `<div><img src="${value}" alt="Site photo" style="max-width:150px;max-height:110px;margin-top:8px;border-radius:8px"></div>` : ""}`;
     else if (type === "textarea") control = `<textarea id="f_${key}" ${required ? "required" : ""}>${escapeHtml(value)}</textarea>`;
     else if (type === "select") control = `<select id="f_${key}" ${required ? "required" : ""}><option value="">Choose…</option>${options.map(option => `<option value="${escapeHtml(option)}" ${value === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`;
+    else if (type === "multiselect") {
+      const selectedValues = Array.isArray(value) ? value : String(value || "").split(",").map(item => item.trim()).filter(Boolean);
+      control = `<select id="f_${key}" multiple size="${Math.min(options.length, 5)}" ${required ? "required" : ""} style="min-height:120px">${options.map(option => `<option value="${escapeHtml(option)}" ${selectedValues.includes(option) ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select><small>Hold Ctrl (Windows) or Command (Mac) to select multiple services.</small>`;
+    }
     else control = `<input id="f_${key}" type="${type}" value="${escapeHtml(value)}" ${required ? "required" : ""}>`;
     return `<label>${escapeHtml(label)}${control}</label>`;
   }).join("");
@@ -215,6 +219,11 @@ if (el("recordform")) {
         const cameraInput = el("cameraInput_" + key);
         const photoFile = (input && input.files && input.files[0]) || (cameraInput && cameraInput.files && cameraInput.files[0]);
         data[key] = photoFile ? await compressPhoto(photoFile) : (id && rows.find(r => r.id === id) ? (rows.find(r => r.id === id)[key] || "") : "");
+      } else if (type === "multiselect") {
+        const selected = input ? [...input.selectedOptions].map(option => option.value) : [];
+        if (required && !selected.length) { el("formmsg").textContent = "Select at least one interested service."; return; }
+        data[key] = selected.join(", ");
+        data.interestedServices = selected;
       } else {
         const value = input ? input.value.trim() : "";
         data[key] = type === "number" ? (value ? Number(value) : 0) : value;
@@ -773,7 +782,7 @@ function render() {
         });
         if (sourceTab === "followups") await db.collection("followups").doc(record.id).update({ status: "Completed", completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
         await load();
-        alert("New Draft quotation created in Total Quotations. This follow-up has been marked Completed and removed from active Follow-up Customers.");
+        alert("New Draft quotation created. Original customer record has been kept.");
       } catch (x) { alert(err(x)); }
     };
   });
@@ -1186,14 +1195,13 @@ async function load() {
     if (loadingTab === "completedProjects") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
     if (loadingTab === "completedService") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
     if (["service", "installations", "orders"].includes(loadingTab)) rows = rows.filter(record => String(record.status || "").trim().toLowerCase() !== "completed");
-    if (loadingTab === "followups") {
-      // Completed follow-ups, including those moved to Total Quotations, are
-      // removed from the active Follow-up Customers list.
-      rows = rows.filter(record => String(record.status || "").trim().toLowerCase() !== "completed");
-      if (onlyRecent) {
-        rows = rows.filter(record => localDateKey(record.dueDate || record.nextFollowUpDate) === todayKey());
-        rows.sort((a, b) => String(a.customerName || "").localeCompare(String(b.customerName || "")));
-      }
+    if (loadingTab === "followups" && onlyRecent) {
+      rows = rows.filter(record => {
+        const status = String(record.status || "").trim().toLowerCase();
+        const due = localDateKey(record.dueDate || record.nextFollowUpDate);
+        return due === todayKey() && status !== "completed";
+      });
+      rows.sort((a, b) => String(a.customerName || "").localeCompare(String(b.customerName || "")));
       if (el("title")) el("title").textContent = "Today's Follow-ups";
       if (el("hint")) el("hint").textContent = "All categories due today; clear only marks the follow-up completed.";
     }
@@ -1206,12 +1214,12 @@ async function load() {
         const countSnapshot = await db.collection(storageCollection(collection)).where("companyId", "==", company).get();
         const countDocs = countSnapshot.docs.filter(doc => { const d = doc.data(); const type = d.moduleType || (storageCollection(collection) === "customers" ? "customer" : storageCollection(collection) === "quotations" ? "quotation" : collection); return type === moduleType(collection); });
         if (collection === "followups") {
-          const activeFollowups = countDocs.filter(doc => String(doc.data().status || "").trim().toLowerCase() !== "completed");
-          if (el("followupCustomers")) el("followupCustomers").textContent = activeFollowups.length;
-          const todayCount = activeFollowups.filter(doc => {
+          if (el("followupCustomers")) el("followupCustomers").textContent = countDocs.length;
+          const todayCount = countDocs.filter(doc => {
             const data = doc.data();
+            const status = String(data.status || "").trim().toLowerCase();
             const due = localDateKey(data.dueDate || data.nextFollowUpDate);
-            return due === todayKey();
+            return due === todayKey() && status !== "completed";
           }).length;
           el(countId).textContent = todayCount;
         } else if (collection === "leads") {
