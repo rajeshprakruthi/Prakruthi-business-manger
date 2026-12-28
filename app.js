@@ -361,7 +361,11 @@ function render() {
   }
   const fields = defs[tab].fields;
   const displayRows = tab === "followups"
-    ? [...rows].sort((a, b) => String(a.dueDate || a.nextFollowUpDate || "").localeCompare(String(b.dueDate || b.nextFollowUpDate || "")))
+    ? rows
+        .filter(record => String(record.followupStatus || "").toLowerCase() !== "lost" &&
+          String(record.status || "").toLowerCase() !== "lost" &&
+          !record.lostAt)
+        .sort((a, b) => String(a.dueDate || a.nextFollowUpDate || "").localeCompare(String(b.dueDate || b.nextFollowUpDate || "")))
     : rows;
   records.innerHTML = displayRows.map(record => {
     const titleKey = tab === "quotations" ? "customerName" : (["projects", "completedProjects"].includes(tab) ? "customerName" : fields[0][0]);
