@@ -213,7 +213,7 @@ if (el("recordform")) {
     const id = el("recordform").dataset.id;
     if (id ? !canUpdate(tab) : !canCreate(tab)) { el("formmsg").textContent = "You do not have permission to save this record."; return; }
     const data = { companyId: company, moduleType: moduleType(tab), updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
-    for (const [key, , type] of defs[tab].fields) {
+    for (const [key, , type, required] of defs[tab].fields) {
       const input = el("f_" + key);
       if (type === "photo") {
         const cameraInput = el("cameraInput_" + key);
