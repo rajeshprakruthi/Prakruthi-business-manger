@@ -773,7 +773,7 @@ function render() {
         });
         if (sourceTab === "followups") await db.collection("followups").doc(record.id).update({ status: "Completed", completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
         await load();
-        alert("New Draft quotation created. Original customer record has been kept.");
+        alert("New Draft quotation created in Total Quotations. This follow-up has been marked Completed and removed from active Follow-up Customers.");
       } catch (x) { alert(err(x)); }
     };
   });
@@ -1186,13 +1186,14 @@ async function load() {
     if (loadingTab === "completedProjects") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
     if (loadingTab === "completedService") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
     if (["service", "installations", "orders"].includes(loadingTab)) rows = rows.filter(record => String(record.status || "").trim().toLowerCase() !== "completed");
-    if (loadingTab === "followups" && onlyRecent) {
-      rows = rows.filter(record => {
-        const status = String(record.status || "").trim().toLowerCase();
-        const due = localDateKey(record.dueDate || record.nextFollowUpDate);
-        return due === todayKey() && status !== "completed";
-      });
-      rows.sort((a, b) => String(a.customerName || "").localeCompare(String(b.customerName || "")));
+    if (loadingTab === "followups") {
+      // Completed follow-ups, including those moved to Total Quotations, are
+      // removed from the active Follow-up Customers list.
+      rows = rows.filter(record => String(record.status || "").trim().toLowerCase() !== "completed");
+      if (onlyRecent) {
+        rows = rows.filter(record => localDateKey(record.dueDate || record.nextFollowUpDate) === todayKey());
+        rows.sort((a, b) => String(a.customerName || "").localeCompare(String(b.customerName || "")));
+      }
       if (el("title")) el("title").textContent = "Today's Follow-ups";
       if (el("hint")) el("hint").textContent = "All categories due today; clear only marks the follow-up completed.";
     }
@@ -1205,12 +1206,12 @@ async function load() {
         const countSnapshot = await db.collection(storageCollection(collection)).where("companyId", "==", company).get();
         const countDocs = countSnapshot.docs.filter(doc => { const d = doc.data(); const type = d.moduleType || (storageCollection(collection) === "customers" ? "customer" : storageCollection(collection) === "quotations" ? "quotation" : collection); return type === moduleType(collection); });
         if (collection === "followups") {
-          if (el("followupCustomers")) el("followupCustomers").textContent = countDocs.length;
-          const todayCount = countDocs.filter(doc => {
+          const activeFollowups = countDocs.filter(doc => String(doc.data().status || "").trim().toLowerCase() !== "completed");
+          if (el("followupCustomers")) el("followupCustomers").textContent = activeFollowups.length;
+          const todayCount = activeFollowups.filter(doc => {
             const data = doc.data();
-            const status = String(data.status || "").trim().toLowerCase();
             const due = localDateKey(data.dueDate || data.nextFollowUpDate);
-            return due === todayKey() && status !== "completed";
+            return due === todayKey();
           }).length;
           el(countId).textContent = todayCount;
         } else if (collection === "leads") {
