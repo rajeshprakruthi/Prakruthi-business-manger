@@ -67,8 +67,6 @@ function configureNavigation() {
     button.hidden = !canRead(collection);
     button.onclick = () => {
       if (!canRead(collection)) return;
-      // Actual tab click handler: close Monthly Sales and Monthly Collection panels.
-      closeDashboardHistories();
       tab = collection;
       recentFollowupsOnly = false;
       document.querySelectorAll("nav button[data-tab]").forEach(item => item.classList.toggle("active", item === button));
@@ -1250,7 +1248,7 @@ if (el("closeMonthlySales")) el("closeMonthlySales").onclick = () => { if (month
 if (el("closeMonthlyCollection")) el("closeMonthlyCollection").onclick = () => { if (monthlyCollectionDetails) monthlyCollectionDetails.hidden = true; };
 
 // Dashboard card navigation
-const dashboardPanel = document.querySelector("#dashboard .panel");
+const dashboardPanel = el("records") ? el("records").closest(".panel") : null;
 const dashboardTabs = document.getElementById("tabs");
 if (dashboardPanel) dashboardPanel.hidden = true;
 if (dashboardTabs) dashboardTabs.hidden = true;
