@@ -777,31 +777,57 @@ function render() {
   });
   records.querySelectorAll("[data-quote]").forEach(button => {
     button.onclick = async () => {
-      if (!( ["followups", "customers", "projects", "quotations"].includes(tab) ) || !canUpdate(tab)) return;
+      if (!(["followups", "customers", "projects"].includes(tab)) || !canUpdate(tab)) return;
       const sourceTab = tab;
       const record = rows.find(item => item.id === button.dataset.quote);
       if (!record) return;
-      if (!confirm(`Move ${record.customerName || "this customer"} to Total Quotations?`)) return;
-      try {
-        const now = new Date();
-        const quoteNo = "Q-" + now.getTime();
-        await db.collection("quotations").add({
-          companyId: company, moduleType: "quotation", quotationNo: quoteNo, customerName: record.customerName || record.name || "",
-          phone: record.phone || "", email: record.email || "", date: todayKey(), amount: 0, status: "Draft",
-          service: record.service || record.interestedService || record.segment || "", interestedService: record.interestedService || record.service || record.segment || "",
-          siteAddress: record.siteAddress || record.address || record.serviceAddress || "", address: record.address || record.siteAddress || record.serviceAddress || "",
-          enquiryDate: record.enquiryDate || record.addedDate || record.createdDate || "",
-          dueDate: record.dueDate || record.nextFollowUpDate || "", nextFollowUpDate: record.nextFollowUpDate || record.dueDate || "",
-          reminder: record.reminder || "", followupStatus: record.status || "", followupRemarks: record.notes || record.remarks || "",
-          location: record.location || "", sitePhotoData: record.sitePhotoData || "", sourceCollection: sourceTab, sourceRecordId: record.id,
-          notes: [`Created from ${defs[sourceTab].title}.`, record.notes || record.remarks || ""].filter(Boolean).join(" "),
-          sourceFollowupId: sourceTab === "followups" ? record.id : "", sourceLeadId: record.sourceLeadId || "", createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        if (sourceTab === "followups") await db.collection("followups").doc(record.id).update({ status: "Completed", completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-        await load();
-        alert("New Draft quotation created. Original customer record has been kept.");
-      } catch (x) { alert(err(x)); }
+
+      // Open a pre-filled quotation form first. Do not create a quotation
+      // document until the user completes and submits the quotation form.
+      const now = new Date();
+      const quoteNo = "Q-" + now.getTime();
+      const quotationDraft = {
+        quotationNo: quoteNo,
+        customerName: record.customerName || record.name || "",
+        phone: record.phone || "",
+        email: record.email || "",
+        enquiryDate: record.enquiryDate || record.addedDate || record.createdDate || "",
+        service: record.service || record.interestedService || record.segment || "",
+        interestedService: record.interestedService || record.service || record.segment || "",
+        interestedServices: Array.isArray(record.interestedServices) ? record.interestedServices :
+          String(record.interestedServices || record.interestedService || record.service || record.segment || "")
+            .split(",").map(x => x.trim()).filter(Boolean),
+        siteAddress: record.siteAddress || record.address || record.serviceAddress || "",
+        address: record.address || record.siteAddress || record.serviceAddress || "",
+        location: record.location || "",
+        dueDate: record.dueDate || record.nextFollowUpDate || "",
+        nextFollowUpDate: record.nextFollowUpDate || record.dueDate || "",
+        sitePhotoData: record.sitePhotoData || "",
+        date: todayKey(),
+        amount: "",
+        status: "Draft",
+        notes: [`Created from ${defs[sourceTab].title}.`, record.notes || record.remarks || ""].filter(Boolean).join(" "),
+        sourceCollection: sourceTab,
+        sourceRecordId: record.id,
+        sourceFollowupId: sourceTab === "followups" ? record.id : "",
+        sourceLeadId: record.sourceLeadId || ""
+      };
+
+      tab = "quotations";
+      recentFollowupsOnly = false;
+      document.querySelectorAll("nav button[data-tab]").forEach(item =>
+        item.classList.toggle("active", item.dataset.tab === "quotations")
+      );
+      if (el("recordform")) el("recordform").hidden = true;
+      await load();
+      if (!canCreate("quotations")) {
+        alert("You do not have permission to create quotations.");
+        return;
+      }
+      form(quotationDraft);
+      if (el("formmsg")) el("formmsg").textContent =
+        "Complete the quotation details and select Save Record. The quotation will be added to Total Quotations only after saving.";
+      if (el("recordform")) el("recordform").scrollIntoView({ behavior: "smooth", block: "start" });
     };
   });
 
