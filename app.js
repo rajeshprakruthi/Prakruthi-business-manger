@@ -1264,6 +1264,8 @@ function openModule(collection, recentOnly = false) {
   if (!defs[collection] || !canRead(collection)) return;
   // Any normal module navigation must close both dashboard history overlays.
   closeDashboardHistories();
+  if (monthlyCollectionDetails) monthlyCollectionDetails.setAttribute("hidden", "");
+  if (monthlySalesDetails) monthlySalesDetails.setAttribute("hidden", "");
   tab = collection;
   recentFollowupsOnly = collection === "followups" && recentOnly;
   if (dashboardPanel) dashboardPanel.hidden = false;
@@ -1274,11 +1276,21 @@ function openModule(collection, recentOnly = false) {
   load();
   if (dashboardPanel) dashboardPanel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
-// Capture tab selection first so history overlays always close, regardless of other handlers.
-document.addEventListener("click", event => {
-  const tabButton = event.target && event.target.closest ? event.target.closest("nav button[data-tab]") : null;
-  if (tabButton) closeDashboardHistories();
-}, true);
+// Robustly close dashboard history panels after any navigation tab click.
+function hideHistoryAfterNavigation(event) {
+  const target = event.target;
+  const tabButton = target && target.closest ? target.closest("#tabs button[data-tab]") : null;
+  if (!tabButton) return;
+  closeDashboardHistories();
+  // Run after existing tab handlers so no earlier handler can leave a history panel open.
+  requestAnimationFrame(() => {
+    closeDashboardHistories();
+    if (monthlyCollectionDetails) monthlyCollectionDetails.setAttribute("hidden", "");
+    if (monthlySalesDetails) monthlySalesDetails.setAttribute("hidden", "");
+  });
+}
+document.addEventListener("pointerdown", hideHistoryAfterNavigation, true);
+document.addEventListener("click", hideHistoryAfterNavigation, true);
 
 // Close dashboard history overlays whenever a normal module tab is selected.
 document.querySelectorAll("nav button[data-tab]").forEach(button => {
