@@ -930,16 +930,40 @@ function render() {
       try {
         const lostData = { ...record, moduleType: "lost", companyId: company, customerName: record.customerName || record.name || "", phone: record.phone || "", service: record.service || record.interestedService || record.segment || "", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(), createdAt: record.createdAt || firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp(), sourceRecordId: record.id, sourceCollection: sourceTab };
         delete lostData.id;
-        if (storageCollection(sourceTab) === "customers") await db.collection("customers").doc(record.id).update({ moduleType: "lost", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(), sourceCollection: sourceTab, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-        else {
-          const batch = db.batch();
+
+        // Find an existing customer by phone first, then by normalized name.
+        // Promote that customer into the Lost module instead of creating a
+        // detached copy that may not appear in the Lost list.
+        const normalizePhone = value => String(value || "").replace(/\D/g, "").slice(-10);
+        const normalizeName = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+        let matchedCustomer = null;
+        const phoneKey = normalizePhone(record.phone);
+        const nameKey = normalizeName(record.customerName || record.name);
+        if (phoneKey) {
+          const phoneSnapshot = await db.collection("customers").where("companyId", "==", company).where("phone", "==", record.phone).limit(10).get();
+          matchedCustomer = phoneSnapshot.docs.find(doc => {
+            const data = doc.data() || {};
+            return normalizePhone(data.phone) === phoneKey;
+          }) || null;
+        }
+        if (!matchedCustomer && nameKey) {
+          const customerSnapshot = await db.collection("customers").where("companyId", "==", company).limit(300).get();
+          matchedCustomer = customerSnapshot.docs.find(doc => normalizeName((doc.data() || {}).customerName || (doc.data() || {}).name) === nameKey) || null;
+        }
+
+        const batch = db.batch();
+        if (storageCollection(sourceTab) === "customers") {
+          batch.update(db.collection("customers").doc(record.id), { moduleType: "lost", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(), sourceCollection: sourceTab, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        } else if (matchedCustomer) {
+          batch.update(matchedCustomer.ref, { ...lostData, moduleType: "lost", updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        } else {
           const lostRef = db.collection("customers").doc();
           batch.set(lostRef, lostData);
-          const sourceRef = db.collection(storageCollection(sourceTab)).doc(record.id);
-          if (sourceTab === "followups") batch.update(sourceRef, { status: "Completed", completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-          else batch.update(sourceRef, { status: "Lost", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-          await batch.commit();
         }
+        const sourceRef = db.collection(storageCollection(sourceTab)).doc(record.id);
+        if (sourceTab === "followups") batch.update(sourceRef, { status: "Completed", followupStatus: "Lost", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(), completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        else if (storageCollection(sourceTab) !== "customers") batch.update(sourceRef, { status: "Lost", lostRemark: remark.trim(), lostAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        await batch.commit();
         const linkedFollowups = await db.collection("followups").where("companyId", "==", company).where("sourceRecordId", "==", record.id).limit(5).get();
         for (const followupDoc of linkedFollowups.docs) await followupDoc.ref.update({ status: "Completed", completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
         await load();
