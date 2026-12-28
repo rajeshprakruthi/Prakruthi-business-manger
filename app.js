@@ -1209,11 +1209,19 @@ async function load() {
           const address = currentAddress || sourceAddress;
           const customerPhone = normPhone(record.phone || (source && source.phone));
           const customerName = normName(record.customerName || record.name || (source && (source.customerName || source.name)));
-          const hasQuotation = quotationRecords.some(q => {
-            const qPhone = normPhone(q.phone);
+          // A quotation may be linked directly to the follow-up, or found in
+          // the Total Quotations register by phone/name. Older records sometimes
+          // carry quotationNo / quotationId / quotationStatus on the follow-up.
+          const hasDirectQuotation = Boolean(
+            record.quotationNo || record.quotationId || record.sourceQuotationId ||
+            record.quotationStatus || (source && (source.quotationNo || source.quotationId || source.sourceQuotationId || source.quotationStatus))
+          );
+          const hasQuotationInRegister = quotationRecords.some(q => {
+            const qPhone = normPhone(q.phone || q.mobile || q.customerPhone);
             const qName = normName(q.customerName || q.name);
             return (customerPhone && qPhone && customerPhone === qPhone) || (customerName && qName && customerName === qName);
           });
+          const hasQuotation = hasDirectQuotation || hasQuotationInRegister;
           return { ...record, ...(address ? { address, siteAddress: record.siteAddress || (source && source.siteAddress) || address } : {}), followupStatus: hasQuotation ? "Quote" : "NoQuote" };
         } catch (_) { return { ...record, followupStatus: "NoQuote" }; }
       }));
@@ -1227,12 +1235,13 @@ async function load() {
       rows = rows.map(record => {
         const phone = normPhone(record.phone || record.mobile || record.customerPhone);
         const name = normName(record.customerName || record.name);
-        const hasQuotation = quotationRecords.some(q => {
+        const hasDirectQuotation = Boolean(record.quotationNo || record.quotationId || record.sourceQuotationId || record.quotationStatus);
+        const hasQuotationInRegister = quotationRecords.some(q => {
           const qPhone = normPhone(q.phone || q.mobile || q.customerPhone);
           const qName = normName(q.customerName || q.name);
           return (phone && qPhone && phone === qPhone) || (name && qName && name === qName);
         });
-        return { ...record, hasQuotation };
+        return { ...record, hasQuotation: hasDirectQuotation || hasQuotationInRegister };
       });
     }
     if (loadingTab === "projects") rows = rows.filter(record => !["completed", "lost"].includes(String(record.status || "").trim().toLowerCase()));
