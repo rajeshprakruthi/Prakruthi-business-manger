@@ -369,7 +369,7 @@ function render() {
     const quotationPdfLink = tab === "quotations" && record.quotationPdfLink ? `<div style="margin-top:7px"><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View / Download Quotation PDF</a></div>` : "";
     const editButton = canUpdate(tab) ? `<button type="button" data-edit="${escapeHtml(record.id)}">Edit</button>` : "";
     const deleteButton = (tab !== "followups" && canDelete(tab)) ? `<button type="button" data-del="${escapeHtml(record.id)}">Delete</button>` : "";
-    const quoteButton = (["followups", "customers", "projects", "quotations"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-quote="${escapeHtml(record.id)}">${tab === "followups" ? "Quote" : "New Quote"}</button>` : "";
+    const quoteButton = (["customers", "projects", "quotations"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-quote="${escapeHtml(record.id)}">New Quote</button>` : "";
     const lostButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
     const clearButton = ["followups", "service", "installations", "orders", "customers", "projects", "quotations", "leads"].includes(tab) && canUpdate(tab) ? `<button type="button" data-clear-followup="${escapeHtml(record.id)}">Clear</button>` : "";
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
@@ -1184,6 +1184,11 @@ async function load() {
     });
     if (loadingTab === "leads") rows = [];
     if (loadingTab === "followups") {
+      // Determine Quote / NoQuote from the actual Total Quotations register.
+      const quotationSnapshot = await db.collection("quotations").where("companyId", "==", company).limit(500).get();
+      const quotationRecords = quotationSnapshot.docs.map(doc => doc.data() || {});
+      const normPhone = value => String(value || "").replace(/\D/g, "").slice(-10);
+      const normName = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
       rows = await Promise.all(rows.map(async record => {
         const currentAddress = record.address || record.siteAddress || record.serviceAddress || record.customerAddress || "";
         try {
@@ -1202,8 +1207,15 @@ async function load() {
           }
           const sourceAddress = source && (source.address || source.siteAddress || source.serviceAddress || source.customerAddress) || "";
           const address = currentAddress || sourceAddress;
-          return address ? { ...record, address, siteAddress: record.siteAddress || (source && source.siteAddress) || address } : record;
-        } catch (_) { return record; }
+          const customerPhone = normPhone(record.phone || (source && source.phone));
+          const customerName = normName(record.customerName || record.name || (source && (source.customerName || source.name)));
+          const hasQuotation = quotationRecords.some(q => {
+            const qPhone = normPhone(q.phone);
+            const qName = normName(q.customerName || q.name);
+            return (customerPhone && qPhone && customerPhone === qPhone) || (!customerPhone && customerName && qName && customerName === qName);
+          });
+          return { ...record, ...(address ? { address, siteAddress: record.siteAddress || (source && source.siteAddress) || address } : {}), followupStatus: hasQuotation ? "Quote" : "NoQuote" };
+        } catch (_) { return { ...record, followupStatus: "NoQuote" }; }
       }));
     }
     if (loadingTab === "projects") rows = rows.filter(record => !["completed", "lost"].includes(String(record.status || "").trim().toLowerCase()));
