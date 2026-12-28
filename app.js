@@ -617,11 +617,18 @@ function render() {
     };
   });
 
-  records.addEventListener("click", async event => {
-    const phoneToggle = event.target.closest("[data-phone-toggle]");
-    if (phoneToggle && records.contains(phoneToggle)) {
-      const options = records.querySelector(`[data-phone-options="${phoneToggle.dataset.phoneToggle}"]`);
-      if (options) options.hidden = !options.hidden;
+  const recordsContainer = document.getElementById("records");
+  if (recordsContainer) recordsContainer.addEventListener("click", async event => {
+    const target = event.target instanceof Element ? event.target : event.target.parentElement;
+    const phoneToggle = target && target.closest("[data-phone-toggle]");
+    if (phoneToggle && recordsContainer.contains(phoneToggle)) {
+      const recordId = phoneToggle.getAttribute("data-phone-toggle");
+      const options = Array.from(recordsContainer.querySelectorAll("[data-phone-options]"))
+        .find(item => item.getAttribute("data-phone-options") === recordId);
+      if (options) {
+        options.hidden = !options.hidden;
+        options.style.display = options.hidden ? "none" : "flex";
+      }
       return;
     }
     const deleteButton = event.target.closest("[data-payment-delete]");
