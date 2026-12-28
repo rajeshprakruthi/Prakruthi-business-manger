@@ -1218,6 +1218,23 @@ async function load() {
         } catch (_) { return { ...record, followupStatus: "NoQuote" }; }
       }));
     }
+    if (loadingTab === "customers") {
+      // Mark only customers that already have a quotation; keep New Quote available for all others.
+      const quotationSnapshot = await db.collection("quotations").where("companyId", "==", company).limit(500).get();
+      const quotationRecords = quotationSnapshot.docs.map(doc => doc.data() || {});
+      const normPhone = value => String(value || "").replace(/\D/g, "").slice(-10);
+      const normName = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+      rows = rows.map(record => {
+        const phone = normPhone(record.phone || record.mobile || record.customerPhone);
+        const name = normName(record.customerName || record.name);
+        const hasQuotation = quotationRecords.some(q => {
+          const qPhone = normPhone(q.phone || q.mobile || q.customerPhone);
+          const qName = normName(q.customerName || q.name);
+          return (phone && qPhone && phone === qPhone) || (!phone && name && qName && name === qName);
+        });
+        return { ...record, hasQuotation };
+      });
+    }
     if (loadingTab === "projects") rows = rows.filter(record => !["completed", "lost"].includes(String(record.status || "").trim().toLowerCase()));
     if (loadingTab === "completedProjects") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
     if (loadingTab === "completedService") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
