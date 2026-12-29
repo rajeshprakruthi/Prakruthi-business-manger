@@ -1313,16 +1313,17 @@ async function load() {
     if (loadingTab === "completedProjects") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
     if (loadingTab === "completedService") rows = rows.filter(record => String(record.status || "").trim().toLowerCase() === "completed");
     if (["service", "installations", "orders"].includes(loadingTab)) rows = rows.filter(record => String(record.status || "").trim().toLowerCase() !== "completed");
-    if (loadingTab === "followups" && onlyRecent) {
-      rows = rows.filter(record => {
-        const status = String(record.status || "").trim().toLowerCase();
-        const due = localDateKey(record.dueDate || record.nextFollowUpDate);
-        return due === todayKey() && status !== "completed";
-      });
+    if (loadingTab === "followups") {
+      if (onlyRecent) {
+        rows = rows.filter(record => {
+          const status = String(record.status || "").trim().toLowerCase();
+          const due = localDateKey(record.dueDate || record.nextFollowUpDate);
+          return due === todayKey() && status !== "completed";
+        });
+      }
 
-      // De-duplicate Today's Follow-ups by customer identity.
-      // Prefer a normalized customer name so duplicate records with inconsistent
-      // phone formatting/values do not appear twice; use phone when name is absent.
+      // De-duplicate both the full Follow-ups register and Today's Follow-ups.
+      // Phone is the strongest identifier; if absent, use normalized customer name.
       const normalizeFollowupPhone = value => String(value || "").replace(/\\D/g, "").slice(-10);
       const normalizeFollowupName = value => String(value || "").trim().toLowerCase().replace(/\\s+/g, " ");
       const recordTime = value => {
@@ -1338,8 +1339,8 @@ async function load() {
         const existingIndex = uniqueFollowups.findIndex(existing => {
           const existingPhone = normalizeFollowupPhone(existing.phone || existing.mobile || existing.customerPhone || existing.phoneNumber);
           const existingName = normalizeFollowupName(existing.customerName || existing.name || existing.clientName);
-          return Boolean((name && existingName && name === existingName) ||
-            (!name && !existingName && phone && existingPhone && phone === existingPhone));
+          return Boolean((phone && existingPhone && phone === existingPhone) ||
+            (!phone && !existingPhone && name && existingName && name === existingName));
         });
         if (existingIndex === -1) {
           uniqueFollowups.push(record);
@@ -1353,8 +1354,10 @@ async function load() {
         }
       });
       rows = uniqueFollowups;
-      if (el("title")) el("title").textContent = "Today's Follow-ups";
-      if (el("hint")) el("hint").textContent = "All categories due today; clear only marks the follow-up completed.";
+      if (onlyRecent) {
+        if (el("title")) el("title").textContent = "Today's Follow-ups";
+        if (el("hint")) el("hint").textContent = "All categories due today; clear only marks the follow-up completed.";
+      }
     }
     if (thisLoad !== loadVersion || loadingTab !== tab) return;
     render();
