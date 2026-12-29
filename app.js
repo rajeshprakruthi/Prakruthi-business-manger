@@ -1339,8 +1339,8 @@ async function load() {
         const existingIndex = uniqueFollowups.findIndex(existing => {
           const existingPhone = normalizeFollowupPhone(existing.phone || existing.mobile || existing.customerPhone || existing.phoneNumber);
           const existingName = normalizeFollowupName(existing.customerName || existing.name || existing.clientName);
-          return Boolean((phone && existingPhone && phone === existingPhone) ||
-            (!phone && !existingPhone && name && existingName && name === existingName));
+          return Boolean((name && existingName && name === existingName) ||
+            (!name && !existingName && phone && existingPhone && phone === existingPhone));
         });
         if (existingIndex === -1) {
           uniqueFollowups.push(record);
