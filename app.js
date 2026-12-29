@@ -1379,8 +1379,16 @@ async function load() {
             });
             return seen.size;
           };
-          if (el("followupCustomers")) el("followupCustomers").textContent = uniqueCustomerCount(countDocs);
-          const todayDocs = countDocs.filter(doc => {
+          // Dashboard Follow-up Customers must match the visible Follow-ups list:
+          // exclude Lost records, then count unique customer names (phone fallback).
+          const visibleFollowupDocs = countDocs.filter(doc => {
+            const data = doc.data() || {};
+            const status = String(data.status || "").trim().toLowerCase();
+            const followupStatus = String(data.followupStatus || "").trim().toLowerCase();
+            return status !== "lost" && followupStatus !== "lost" && !data.lostAt;
+          });
+          if (el("followupCustomers")) el("followupCustomers").textContent = uniqueCustomerCount(visibleFollowupDocs);
+          const todayDocs = visibleFollowupDocs.filter(doc => {
             const data = doc.data();
             const status = String(data.status || "").trim().toLowerCase();
             const due = localDateKey(data.dueDate || data.nextFollowUpDate);
