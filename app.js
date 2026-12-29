@@ -535,6 +535,7 @@ function render() {
         const address = record.siteAddress || record.address || record.serviceAddress || "";
         const visitData = {
           companyId: company,
+          moduleType: "siteVisits",
           customerName: visitCustomerName,
           phone: record.phone || record.mobile || record.customerPhone || "",
           siteAddress: address,
