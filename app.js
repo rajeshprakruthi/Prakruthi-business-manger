@@ -280,6 +280,15 @@ if (el("recordform")) {
         el("formmsg").textContent = "Lead saved and added to Follow-ups.";
       } else if (id) await coll().doc(id).update(data);
       else { data.createdAt = firebase.firestore.FieldValue.serverTimestamp(); const newRef = await coll().add(data); el("recordform").dataset.id = newRef.id; }
+
+      // After a quotation created from a Follow-ups customer is saved successfully,
+      // remove the originating Follow-ups entry so it no longer remains in that module.
+      if (tab === "quotations" && data.sourceFollowupId) {
+        const sourceFollowupRef = db.collection("followups").doc(data.sourceFollowupId);
+        await sourceFollowupRef.delete();
+        data.sourceFollowupId = "";
+      }
+
       if (["leads", "followups", "quotations", "customers", "projects", "service", "installations", "orders"].includes(tab) && data.dueDate) {
         const savedId = id || el("recordform").dataset.id;
         if (savedId && tab !== "followups") await syncSourceFollowup(savedId, tab, data);
