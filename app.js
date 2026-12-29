@@ -405,6 +405,7 @@ function render() {
       ? `<button type="button" data-quote="${escapeHtml(record.id)}">New Quote</button>` : "";
     const lostButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
     const clearButton = tab === "siteVisits" && canUpdate("siteVisits") ? `<button type="button" data-clear-site-visit="${escapeHtml(record.id)}">Clear</button>` : (["followups", "service", "installations", "orders", "customers", "projects", "quotations", "leads"].includes(tab) && canUpdate(tab) ? `<button type="button" data-clear-followup="${escapeHtml(record.id)}">Clear</button>` : "");
+    const siteVisitStatusForm = tab === "siteVisits" && canUpdate("siteVisits") ? `<form data-site-visit-status-form="${escapeHtml(record.id)}" hidden style="margin-top:8px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:380px"><label style="display:block;margin:6px 0">Site Visit Status<select name="status" required style="display:block;width:100%;padding:8px;margin-top:4px"><option value="Planned" ${((record.visitStatus || record.status) === "Planned") ? "selected" : ""}>Planned</option><option value="Completed" ${((record.visitStatus || record.status) === "Completed") ? "selected" : ""}>Completed</option><option value="Cancelled" ${((record.visitStatus || record.status) === "Cancelled") ? "selected" : ""}>Cancelled</option><option value="Rescheduled" ${((record.visitStatus || record.status) === "Rescheduled") ? "selected" : ""}>Rescheduled</option></select></label><label style="display:block;margin:6px 0">New Visit Date (for Rescheduled)<input type="date" name="visitDate" value="${escapeHtml(record.visitDate || todayKey())}" style="display:block;width:100%;padding:8px;margin-top:4px"></label><button type="submit">Save Status</button> <button type="button" data-site-visit-status-cancel="${escapeHtml(record.id)}">Cancel</button><small data-site-visit-status-msg style="display:block;margin-top:6px"></small></form>` : "";
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
     const viewButton = "";
     const paymentButton = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<button type="button" data-payment-toggle="${escapeHtml(record.id)}">Add Payment</button>` : "";
@@ -428,6 +429,7 @@ function render() {
       <div style="margin-top:8px;display:grid;gap:5px">
         ${phoneLine}
         ${(tab === "projects" || tab === "completedProjects") ? `<div><b>Customer Name:</b> ${escapeHtml(record.customerName || "—")}</div><div><b>Project Name:</b> ${escapeHtml(record.name || record.projectName || "—")}</div><div><b>Category:</b> ${escapeHtml(record.service || record.quotationType || record.category || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
+        ${tab !== "siteVisits" && record.siteVisitStatus ? `<div><b>Site Visit Status:</b> ${escapeHtml(record.siteVisitStatus)}${record.lastSiteVisitDate ? ` · ${escapeHtml(record.lastSiteVisitDate)}` : ""}</div>` : ""}
         ${tab === "siteVisits" ? `<div><b>Visit Date:</b> ${escapeHtml(record.visitDate || "—")}</div><div><b>Visit Time:</b> ${escapeHtml(record.visitTime || "—")}</div><div><b>Purpose:</b> ${escapeHtml(record.purpose || "—")}</div><div><b>Site Visit Status:</b> ${escapeHtml(record.visitStatus || record.status || "Planned")}</div>${record.remarks ? `<div><b>Remarks:</b> ${escapeHtml(record.remarks)}</div>` : ""}` : ""}
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
         ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
@@ -452,7 +454,7 @@ function render() {
     const details = (["siteVisits", "followups", "customers", "projects", "completedProjects", "completedService", "quotations", "service", "installations", "orders", "priceList", "leads", "lost"].includes(tab))
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
-    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:column;align-items:flex-start;gap:0"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button>${addressLine}<small style="display:inline-block;margin-top:3px;white-space:nowrap;color:#64748b">${secondary}</small></div>${details}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${completeButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton} ${siteVisitButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}${siteVisitForm}</div>`;
+    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:column;align-items:flex-start;gap:0"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button>${addressLine}<small style="display:inline-block;margin-top:3px;white-space:nowrap;color:#64748b">${secondary}</small></div>${details}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${completeButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton} ${siteVisitButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}${siteVisitForm}${siteVisitStatusForm}</div>`;
   }).join("") || (tab === "payments" ? '<div class="empty">No payment records yet.</div>' : '<div class="empty">No records yet.</div>');
 
   if (tab === "payments") {
@@ -1097,23 +1099,73 @@ function render() {
   });
 
   records.querySelectorAll("[data-clear-site-visit]").forEach(button => {
-    button.onclick = async () => {
-      const record = rows.find(item => item.id === button.dataset.clearSiteVisit);
+    button.onclick = () => {
+      const form = records.querySelector(`[data-site-visit-status-form="${button.dataset.clearSiteVisit}"]`);
+      if (form) form.hidden = !form.hidden;
+    };
+  });
+  records.querySelectorAll("[data-site-visit-status-cancel]").forEach(button => {
+    button.onclick = () => {
+      const form = records.querySelector(`[data-site-visit-status-form="${button.dataset.siteVisitStatusCancel}"]`);
+      if (form) form.hidden = true;
+    };
+  });
+  records.querySelectorAll("[data-site-visit-status-form]").forEach(form => {
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const record = rows.find(item => item.id === form.dataset.siteVisitStatusForm);
       if (!record || !canUpdate("siteVisits")) return;
-      if (!confirm("Mark this Site Visit as Completed? The record will be kept.")) return;
-      button.disabled = true;
+      const status = form.elements.status.value;
+      const visitDate = form.elements.visitDate.value || record.visitDate || todayKey();
+      const msg = form.querySelector("[data-site-visit-status-msg]");
+      if (!["Planned", "Completed", "Cancelled", "Rescheduled"].includes(status)) {
+        if (msg) msg.textContent = "Please select a valid status.";
+        return;
+      }
+      if (status === "Rescheduled" && !visitDate) {
+        if (msg) msg.textContent = "Please select the new visit date.";
+        return;
+      }
+      const save = form.querySelector('button[type="submit"]');
+      save.disabled = true;
+      if (msg) msg.textContent = "Saving status…";
       try {
-        await db.collection("siteVisits").doc(record.id).update({
-          status: "Completed",
-          visitStatus: "Completed",
-          completedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
+        const now = firebase.firestore.FieldValue.serverTimestamp();
+        const update = {
+          status,
+          visitStatus: status,
+          visitDate: status === "Rescheduled" ? visitDate : (record.visitDate || visitDate),
+          completedAt: status === "Completed" ? now : (record.completedAt || null),
+          updatedAt: now
+        };
+        const batch = db.batch();
+        batch.update(db.collection("siteVisits").doc(record.id), update);
+        // Update the originating module's Site Visit status only; never move the customer into Active Projects.
+        const source = record.sourceCollection;
+        const sourceId = record.sourceRecordId;
+        if (source && sourceId && source !== "siteVisits" && canUpdate(source)) {
+          const sourceDoc = db.collection(storageCollection(source)).doc(sourceId);
+          batch.update(sourceDoc, {
+            siteVisitStatus: status,
+            lastSiteVisitStatus: status,
+            lastSiteVisitDate: status === "Rescheduled" ? visitDate : (record.visitDate || visitDate),
+            updatedAt: now
+          });
+        }
+        // A same-day follow-up generated from this visit follows the visit's status too.
+        const linked = await db.collection("followups").where("companyId", "==", company).where("siteVisitId", "==", record.id).limit(5).get();
+        linked.docs.forEach(doc => batch.update(doc.ref, {
+          status: status === "Completed" ? "Completed" : (status === "Cancelled" ? "Cancelled" : "Pending"),
+          followupStatus: status === "Completed" ? "Completed" : (status === "Cancelled" ? "Cancelled" : "Pending"),
+          updatedAt: now
+        }));
+        await batch.commit();
+        if (msg) msg.textContent = "Site Visit status and originating module updated.";
         await load();
       } catch (error) {
-        alert(err(error));
+        if (msg) msg.textContent = err(error);
       } finally {
-        button.disabled = false;
+        save.disabled = false;
       }
     };
   });
