@@ -430,6 +430,7 @@ function render() {
         ${phoneLine}
         ${(tab === "projects" || tab === "completedProjects") ? `<div><b>Customer Name:</b> ${escapeHtml(record.customerName || "—")}</div><div><b>Project Name:</b> ${escapeHtml(record.name || record.projectName || "—")}</div><div><b>Category:</b> ${escapeHtml(record.service || record.quotationType || record.category || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
         ${tab !== "siteVisits" && record.siteVisitPurpose ? `<div><b>Site Visit Purpose:</b> ${escapeHtml(record.siteVisitPurpose)}${record.lastSiteVisitDate ? ` · ${escapeHtml(record.lastSiteVisitDate)}` : ""}</div>` : ""}
+        ${tab !== "siteVisits" && record.siteVisitStatus ? `<div><b>Site Visit Status:</b> ${escapeHtml(record.siteVisitStatus)}${record.lastSiteVisitDate ? ` · ${escapeHtml(record.lastSiteVisitDate)}` : ""}</div>` : ""}
         ${tab === "siteVisits" ? `<div><b>Visit Date:</b> ${escapeHtml(record.visitDate || "—")}</div><div><b>Visit Time:</b> ${escapeHtml(record.visitTime || "—")}</div><div><b>Purpose:</b> ${escapeHtml(record.purpose || "—")}</div><div><b>Site Visit Status:</b> ${escapeHtml(record.visitStatus || record.status || "Planned")}</div>${record.remarks ? `<div><b>Remarks:</b> ${escapeHtml(record.remarks)}</div>` : ""}` : ""}
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
         ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
@@ -447,7 +448,7 @@ function render() {
         ${record.quotationNo ? `<div><b>Quotation No:</b> ${escapeHtml(record.quotationNo)}</div>` : ""}
         ${(record.quotationAmount != null || record.amount != null) ? `<div><b>Quotation Amount:</b> ₹${Number(record.quotationAmount != null ? record.quotationAmount : record.amount || 0).toLocaleString("en-IN")}</div>` : ""}
         ${record.quotationDate || record.date ? `<div><b>Quotation Date:</b> ${escapeHtml(record.quotationDate || record.date)}</div>` : ""}
-        ${record.quotationStatus || record.status ? `<div><b>Quotation Status:</b> ${escapeHtml(record.quotationStatus || record.status)}</div>` : ""}
+        ${tab === "quotations" && (record.quotationStatus || record.status) ? `<div><b>Quotation Status:</b> ${escapeHtml(record.quotationStatus || record.status)}</div>` : ""}
         ${record.quotationPdfLink ? `<div><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View Quotation PDF</a></div>` : ""}
         ${tab === "quotations" ? `<div><b>Quotation Categories:</b> ${escapeHtml((Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => item.category).join(", ") : (record.quotationType || "Not selected")))}</div>${Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => `<div>${escapeHtml(item.category)}: ₹${Number(item.amount || 0).toLocaleString("en-IN")}</div>`).join("") : ""}` : ""}
       </div>` : "";
