@@ -380,9 +380,14 @@ function render() {
   const fields = defs[tab].fields;
   const displayRows = tab === "followups"
     ? rows
-        .filter(record => String(record.followupStatus || "").toLowerCase() !== "lost" &&
-          String(record.status || "").toLowerCase() !== "lost" &&
-          !record.lostAt)
+        .filter(record => {
+          const followupStatus = String(record.followupStatus || "").trim().toLowerCase();
+          const recordStatus = String(record.status || "").trim().toLowerCase();
+          // Quote and Lost are terminal exits from Follow-up Customers; completed follow-ups
+          // also leave the active list. The source documents remain stored for history.
+          return !["lost", "quote", "quoted", "completed"].includes(followupStatus) &&
+            !["lost", "completed"].includes(recordStatus) && !record.lostAt;
+        })
         .sort((a, b) => String(a.dueDate || a.nextFollowUpDate || "").localeCompare(String(b.dueDate || b.nextFollowUpDate || "")))
     : rows;
   records.innerHTML = displayRows.map(record => {
@@ -404,7 +409,7 @@ function render() {
     const quoteButton = (["followups", "customers", "projects"].includes(tab)) && canUpdate(tab) && !hasExistingQuotation
       ? `<button type="button" data-quote="${escapeHtml(record.id)}">New Quote</button>` : "";
     const lostButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
-    const clearButton = tab === "siteVisits" && canUpdate("siteVisits") ? `<button type="button" data-clear-site-visit="${escapeHtml(record.id)}">Clear</button>` : (["followups", "service", "installations", "orders", "customers", "projects", "quotations", "leads"].includes(tab) && canUpdate(tab) ? `<button type="button" data-clear-followup="${escapeHtml(record.id)}">Clear</button>` : "");
+    const clearButton = tab === "siteVisits" && canUpdate("siteVisits") ? `<button type="button" data-clear-site-visit="${escapeHtml(record.id)}">Clear</button>` : ((tab === "followups" && recentFollowupsOnly || ["service", "installations", "orders", "customers", "projects", "quotations", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-clear-followup="${escapeHtml(record.id)}">Clear</button>` : "");
     const siteVisitStatusForm = tab === "siteVisits" && canUpdate("siteVisits") ? `<form data-site-visit-status-form="${escapeHtml(record.id)}" hidden style="margin-top:8px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:380px"><label style="display:block;margin:6px 0">Site Visit Status<select name="status" required style="display:block;width:100%;padding:8px;margin-top:4px"><option value="Planned" ${((record.visitStatus || record.status) === "Planned") ? "selected" : ""}>Planned</option><option value="Completed" ${((record.visitStatus || record.status) === "Completed") ? "selected" : ""}>Completed</option><option value="Cancelled" ${((record.visitStatus || record.status) === "Cancelled") ? "selected" : ""}>Cancelled</option><option value="Rescheduled" ${((record.visitStatus || record.status) === "Rescheduled") ? "selected" : ""}>Rescheduled</option></select></label><label style="display:block;margin:6px 0">New Visit Date (for Rescheduled)<input type="date" name="visitDate" value="${escapeHtml(record.visitDate || todayKey())}" style="display:block;width:100%;padding:8px;margin-top:4px"></label><button type="submit">Save Status</button> <button type="button" data-site-visit-status-cancel="${escapeHtml(record.id)}">Cancel</button><small data-site-visit-status-msg style="display:block;margin-top:6px"></small></form>` : "";
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
     const viewButton = "";
