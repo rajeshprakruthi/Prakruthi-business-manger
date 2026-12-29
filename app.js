@@ -17,6 +17,7 @@ const OWNER_UID = "qZUESmQWLgbd59F4FWot2jVpVFG2";
 
 const defs = {
   leads: { title: "New Leads", hint: "Add a new enquiry; it will move automatically to Follow-up Customers", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["enquiryDate", "Enquiry date", "date", 1], ["service", "Interested service", "multiselect", 1, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date", 1], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
+  siteVisits: { title: "Site Visit", hint: "Plan and record customer site visits", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone number", "tel"], ["visitDate", "Visit date", "date", 1], ["visitTime", "Visit time", "time"], ["siteAddress", "Site address", "textarea", 1], ["location", "Site location (GPS / Google Maps link)", "location"], ["purpose", "Visit purpose", "select", 1, ["New Enquiry", "Measurement", "Demo", "Quotation Discussion", "Installation Inspection", "Service Inspection", "Other"]], ["status", "Visit status", "select", 1, ["Planned", "Completed", "Rescheduled", "Cancelled"]], ["remarks", "Remarks", "textarea"], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["service", "Interested service", "multiselect", 1, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["enquiryDate", "Enquiry date", "date"], ["address", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date"], ["sitePhotoData", "Site photo (one photo)", "photo"], ["quotationType", "Quotation category", "text"], ["quotationNo", "Quotation number", "text"], ["quotationAmount", "Quotation amount (INR)", "number"], ["quotationDate", "Quotation date", "date"], ["quotationStatus", "Quotation status", "text"], ["followupStatus", "Follow-up status", "text"], ["followupRemarks", "Follow-up remarks", "textarea"], ["notes", "Notes", "textarea"]] },
   followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["enquiryDate", "Enquiry date", "date"], ["service", "Interested service", "multiselect", 0, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date", 1], ["sitePhotoData", "Site photo (one photo)", "photo"], ["reminder", "Reminder", "datetime-local"], ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]], ["notes", "Remarks", "textarea"]] },
   projects: { title: "Projects", hint: "Track project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["enquiryDate", "Enquiry date", "date"], ["service", "Interested service", "multiselect", 0, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date"], ["sitePhotoData", "Site photo (one photo)", "photo"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
@@ -47,8 +48,9 @@ function err(e) {
 function role() { return user && user.uid === OWNER_UID ? "admin" : (profile && profile.role) || ""; }
 function isAdmin() { return role() === "admin"; }
 function isManager() { return isAdmin() || role() === "manager"; }
-function canRead(c) { return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads", "lost", "quotations", "service", "installations", "orders", "priceList", "completedService", "completedProjects"].includes(c)); }
+function canRead(c) { if (c === "siteVisits") return isAdmin(); return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads", "lost", "quotations", "service", "installations", "orders", "priceList", "completedService", "completedProjects"].includes(c)); }
 function canCreate(c) {
+  if (c === "siteVisits") return isAdmin();
   if (c === "completedProjects") c = "projects";
   if (c === "completedService") c = "service";
   if (isAdmin()) return true;
@@ -390,7 +392,7 @@ function render() {
       ? (record.createdAt && typeof record.createdAt.toDate === "function"
           ? record.createdAt.toDate().toLocaleDateString("en-CA")
           : (record.addedDate || record.createdDate || record.date || ""))
-      : (tab === "quotations" ? (record.status || "") : (record.status || record.email || record.date || ""));
+      : (tab === "siteVisits" ? (record.visitDate || "") : (tab === "quotations" ? (record.status || "") : (record.status || record.email || record.date || "")));
     const secondary = escapeHtml(secondaryValue);
     const photo = record.sitePhotoData ? `<div style="margin-top:8px"><img src="${record.sitePhotoData}" alt="Site photo" style="max-width:180px;max-height:130px;object-fit:cover;border-radius:8px"></div>` : "";
     const locationLink = record.location ? `<div style="margin-top:7px"><a href="${escapeHtml(/^https?:\/\//i.test(record.location) ? record.location : `https://www.google.com/maps?q=${encodeURIComponent(record.location)}`)}" target="_blank" rel="noopener">📍 View customer location</a></div>` : "";
@@ -402,15 +404,17 @@ function render() {
     const quoteButton = (["followups", "customers", "projects"].includes(tab)) && canUpdate(tab) && !hasExistingQuotation
       ? `<button type="button" data-quote="${escapeHtml(record.id)}">New Quote</button>` : "";
     const lostButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-lost="${escapeHtml(record.id)}">Lost</button>` : "";
-    const clearButton = ["followups", "service", "installations", "orders", "customers", "projects", "quotations", "leads"].includes(tab) && canUpdate(tab) ? `<button type="button" data-clear-followup="${escapeHtml(record.id)}">Clear</button>` : "";
+    const clearButton = ["followups", "service", "installations", "orders", "customers", "projects", "quotations", "leads", "siteVisits"].includes(tab) && canUpdate(tab) ? `<button type="button" data-clear-followup="${escapeHtml(record.id)}">Clear</button>` : "";
     const convertButton = tab === "quotations" && canUpdate(tab) ? `<button type="button" data-convert="${escapeHtml(record.id)}">Convert</button>` : "";
-    const viewButton = "";
+    const viewButton = tab === "siteVisits" ? `<button type="button" data-view="${escapeHtml(record.id)}">View</button>` : "";
     const paymentButton = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<button type="button" data-payment-toggle="${escapeHtml(record.id)}">Add Payment</button>` : "";
     const paymentDetailsButton = (tab === "customers" || tab === "projects") ? `<button type="button" data-payment-details="${escapeHtml(record.id)}">Payment Details</button>` : "";
     const completeButton = (["service", "installations", "orders"].includes(tab) && canUpdate(tab)) ? `<button type="button" data-complete="${escapeHtml(record.id)}">Complete</button>` : "";
     const statusButton = tab === "projects" && canUpdate("projects") ? `<button type="button" data-status-toggle="${escapeHtml(record.id)}">Status</button>` : "";
     const statusForm = tab === "projects" && canUpdate("projects") ? `<form data-status-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:360px"><label style="display:block;margin:8px 0">Project Status<select name="status" required style="display:block;width:100%;padding:8px;margin-top:4px"><option value="Enquiry" ${record.status === "Enquiry" ? "selected" : ""}>Enquiry</option><option value="Planning" ${record.status === "Planning" ? "selected" : ""}>Planning</option><option value="In progress" ${record.status === "In progress" ? "selected" : ""}>In progress</option><option value="Completed" ${record.status === "Completed" ? "selected" : ""}>Completed</option><option value="On hold" ${record.status === "On hold" ? "selected" : ""}>On hold</option></select></label><button type="submit">Save Status</button> <button type="button" data-status-cancel="${escapeHtml(record.id)}">Cancel</button><small data-status-msg style="display:block;margin-top:6px"></small></form>` : "";
     const paymentDetailsPanel = (tab === "customers" || tab === "projects") ? `<div data-payment-details-panel="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px"><b>Payment Details</b><div data-payment-details-content>Loading…</div></div>` : "";
+    const siteVisitEnabledTabs = ["followups", "customers", "projects", "quotations", "service", "installations", "payments"];
+    const siteVisitPanel = siteVisitEnabledTabs.includes(tab) ? `<section data-sitevisit-panel="${escapeHtml(record.id)}" style="margin-top:12px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;background:#f8fafc"><b>Site Visit</b><form data-sitevisit-form="${escapeHtml(record.id)}" data-source-tab="${escapeHtml(tab)}" style="margin-top:8px"><label>Visit Date<input type="date" name="visitDate" value="${todayKey()}" required></label><label>Remark<textarea name="remarks" rows="2" placeholder="Enter site visit details / remarks" required></textarea></label><button type="submit" class="primary">Add Site Visit</button><small data-sitevisit-msg style="display:block;margin-top:6px"></small></form><div data-sitevisit-list="${escapeHtml(record.id)}" style="margin-top:8px"></div></section>` : "";
     const paymentForm = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<form data-payment-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Customer Payment</b><label style="display:block;margin:8px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:8px 0">Transaction Reference (optional)<input name="reference" type="text" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button> <button type="button" data-payment-cancel="${escapeHtml(record.id)}">Cancel</button><small data-payment-msg style="display:block;margin-top:6px"></small></form>` : "";
     const nextFollowupButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Add Next Follow-up Date</button>` : "";
     const nextFollowupForm = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark (Optional)<textarea name="nextRemark" placeholder="Enter follow-up remark (optional)" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
@@ -419,10 +423,11 @@ function render() {
     const phoneLine = record.phone ? `<div style="margin-top:5px"><button type="button" data-phone-toggle="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;color:#2563eb;text-decoration:underline;cursor:pointer;font-size:13px">📞 ${escapeHtml(record.phone)}</button><div data-phone-options="${escapeHtml(record.id)}" hidden style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><a href="tel:${escapeHtml(phoneDigits)}" style="display:inline-block;padding:6px 11px;background:#e8f1ff;border-radius:6px;text-decoration:none;color:#174ea6">📞 Call</a><a href="https://wa.me/${escapeHtml(whatsappDigits)}" target="_blank" rel="noopener" style="display:inline-block;padding:6px 11px;background:#e7f7ed;border-radius:6px;text-decoration:none;color:#16733a">WhatsApp</a></div></div>` : "";
     const cardAddress = record.address || record.siteAddress || record.serviceAddress || record.customerAddress || "";
     const addressLine = cardAddress ? `<div style="margin-top:4px;color:#475569;font-size:13px">📍 ${escapeHtml(cardAddress)}</div>` : "";
-    const fullDetails = (["followups", "customers", "projects", "completedProjects", "quotations", "service", "completedService", "installations", "orders", "priceList", "leads", "lost"].includes(tab)) ? `
+    const fullDetails = (["siteVisits", "followups", "customers", "projects", "completedProjects", "quotations", "service", "completedService", "installations", "orders", "priceList", "leads", "lost"].includes(tab)) ? `
       <div style="margin-top:8px;display:grid;gap:5px">
         ${phoneLine}
         ${(tab === "projects" || tab === "completedProjects") ? `<div><b>Customer Name:</b> ${escapeHtml(record.customerName || "—")}</div><div><b>Project Name:</b> ${escapeHtml(record.name || record.projectName || "—")}</div><div><b>Category:</b> ${escapeHtml(record.service || record.quotationType || record.category || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
+        ${tab === "siteVisits" ? `<div><b>Visit Date:</b> ${escapeHtml(record.visitDate || "—")}</div><div><b>Visit Time:</b> ${escapeHtml(record.visitTime || "—")}</div><div><b>Purpose:</b> ${escapeHtml(record.purpose || "—")}</div>` : ""}
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
         ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
         ${record.enquiryDate ? `<div><b>Enquiry Date:</b> ${escapeHtml(record.enquiryDate)}</div>` : ""}
@@ -443,10 +448,10 @@ function render() {
         ${record.quotationPdfLink ? `<div><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View Quotation PDF</a></div>` : ""}
         ${tab === "quotations" ? `<div><b>Quotation Categories:</b> ${escapeHtml((Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => item.category).join(", ") : (record.quotationType || "Not selected")))}</div>${Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => `<div>${escapeHtml(item.category)}: ₹${Number(item.amount || 0).toLocaleString("en-IN")}</div>`).join("") : ""}` : ""}
       </div>` : "";
-    const details = (["followups", "customers", "projects", "completedProjects", "completedService", "quotations", "service", "installations", "orders", "priceList", "leads", "lost"].includes(tab))
-      ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
+    const details = (["siteVisits", "followups", "customers", "projects", "completedProjects", "completedService", "quotations", "service", "installations", "orders", "priceList", "leads", "lost", "payments"].includes(tab))
+      ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}${siteVisitPanel}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
-    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:column;align-items:flex-start;gap:0"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button>${addressLine}<small style="display:inline-block;margin-top:3px;white-space:nowrap;color:#64748b">${secondary}</small></div>${details}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${completeButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}</div>`;
+    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:column;align-items:flex-start;gap:0"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button>${addressLine}<small style="display:inline-block;margin-top:3px;white-space:nowrap;color:#64748b">${secondary}</small></div>${details}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${viewButton} ${editButton} ${deleteButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${completeButton} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}</div>`;
   }).join("") || (tab === "payments" ? '<div class="empty">No payment records yet.</div>' : '<div class="empty">No records yet.</div>');
 
   if (tab === "payments") {
@@ -491,7 +496,51 @@ function render() {
       const actions = records.querySelector(`[data-actions-for="${button.dataset.toggleActions}"]`);
       const details = records.querySelector(`[data-details-for="${button.dataset.toggleActions}"]`);
       if (actions) actions.hidden = !actions.hidden;
-      if (details) details.hidden = !details.hidden;
+      if (details) {
+        details.hidden = !details.hidden;
+        if (!details.hidden) {
+          const siteVisitForm = details.querySelector("[data-sitevisit-form]");
+          const list = details.querySelector("[data-sitevisit-list]");
+          if (siteVisitForm && list && list.dataset.loaded !== "true") {
+            list.dataset.loaded = "true";
+            db.collection("siteVisits").where("companyId", "==", company).where("sourceRecordId", "==", button.dataset.toggleActions).get().then(snapshot => {
+              const visits = snapshot.docs.map(doc => ({id:doc.id,...doc.data()})).sort((a,b)=>String(b.visitDate||"").localeCompare(String(a.visitDate||"")));
+              list.innerHTML = visits.length ? visits.map(v => `<div style="padding:7px 0;border-top:1px solid #e2e8f0"><b>${escapeHtml(v.visitDate || "")}</b> · ${escapeHtml(v.remarks || "")}</div>`).join("") : '<small>No previous site visits.</small>';
+            }).catch(error => { list.textContent = err(error); list.dataset.loaded = "false"; });
+          }
+        }
+      }
+    };
+  });
+
+  records.querySelectorAll("[data-sitevisit-form]").forEach(form => {
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (!canCreate("siteVisits")) { alert("You do not have permission to add Site Visits."); return; }
+      const record = rows.find(item => item.id === form.dataset.sitevisitForm);
+      if (!record) return;
+      const msg = form.querySelector("[data-sitevisit-msg]");
+      const sourceTab = form.dataset.sourceTab;
+      const customerName = record.customerName || record.name || "";
+      const data = {
+        companyId: company, moduleType: "siteVisits", customerName,
+        phone: record.phone || record.mobile || "",
+        siteAddress: record.siteAddress || record.address || record.serviceAddress || "",
+        visitDate: form.elements.visitDate.value,
+        remarks: form.elements.remarks.value.trim(),
+        status: "Planned", purpose: "Other",
+        sourceRecordId: record.id, sourceCollection: storageCollection(sourceTab), sourceModuleType: moduleType(sourceTab),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+      if (!data.visitDate || !data.remarks) { msg.textContent = "Enter visit date and remark."; return; }
+      msg.textContent = "Saving…";
+      try {
+        const ref = await db.collection("siteVisits").add(data);
+        msg.textContent = "Site Visit saved successfully.";
+        form.reset(); form.elements.visitDate.value = todayKey();
+        const list = form.parentElement.querySelector("[data-sitevisit-list]");
+        if (list) list.innerHTML = `<div style="padding:7px 0;border-top:1px solid #e2e8f0"><b>${escapeHtml(data.visitDate)}</b> · ${escapeHtml(data.remarks)}</div>` + list.innerHTML;
+      } catch (error) { msg.textContent = err(error); }
     };
   });
 
@@ -1381,7 +1430,7 @@ async function load() {
     if (thisLoad !== loadVersion || loadingTab !== tab) return;
     render();
 
-    for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["followups", "followups"], ["projects", "projects"], ["quotations", "quotations"], ["payments", "payments"], ["lost", "lost"], ["service", "service"], ["completedService", "completedService"], ["completedProjects", "completedProjects"], ["installations", "installations"], ["orders", "orders"], ["priceList", "priceList"]]) {
+    for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["siteVisits", "siteVisits"], ["followups", "followups"], ["projects", "projects"], ["quotations", "quotations"], ["payments", "payments"], ["lost", "lost"], ["service", "service"], ["completedService", "completedService"], ["completedProjects", "completedProjects"], ["installations", "installations"], ["orders", "orders"], ["priceList", "priceList"]]) {
       if (!canRead(collection) || !el(countId)) continue;
       try {
         const countSnapshot = await db.collection(storageCollection(collection)).where("companyId", "==", company).get();

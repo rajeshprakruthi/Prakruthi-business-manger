@@ -4,9 +4,9 @@ service cloud.firestore {
   function admin(){ return request.auth != null && request.auth.uid == "qZUESmQWLgbd59F4FWot2jVpVFG2"; }
   match /users/{uid} { allow read, write: if admin() && uid == request.auth.uid; }
   match /{c}/{id} {
-   allow read: if admin() && c in ['customers','followups','projects','quotations','payments'] && resource.data.companyId == 'prakruthi';
-   allow create, update: if admin() && c in ['customers','followups','projects','quotations','payments'] && request.resource.data.companyId == 'prakruthi';
-   allow delete: if admin() && c in ['customers','followups','projects','quotations','payments'] && resource.data.companyId == 'prakruthi';
+   allow read: if admin() && c in ['customers','followups','projects','quotations','payments','siteVisits'] && resource.data.companyId == 'prakruthi';
+   allow create, update: if admin() && c in ['customers','followups','projects','quotations','payments','siteVisits'] && request.resource.data.companyId == 'prakruthi';
+   allow delete: if admin() && c in ['customers','followups','projects','quotations','payments','siteVisits'] && resource.data.companyId == 'prakruthi';
   }
  }
 }
