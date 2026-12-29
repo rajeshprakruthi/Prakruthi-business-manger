@@ -39,6 +39,20 @@ const storageCollection = key => ({ leads: "customers", lost: "customers", servi
 const moduleType = key => ({ leads: "lead", customers: "customer", quotations: "quotation", service: "service", installations: "installation", orders: "order", priceList: "priceList", lost: "lost", completedService: "service", completedProjects: "projects" }[key] || key);
 const coll = () => db.collection(storageCollection(tab));
 
+// Reuse short-lived dashboard snapshots so navigating between modules does not
+// repeatedly scan the same company collections. This is an in-memory cache only;
+// it never writes to or changes Firestore records.
+const dashboardSnapshotCache = new Map();
+async function getDashboardSnapshot(collectionName) {
+  const now = Date.now();
+  const cached = dashboardSnapshotCache.get(collectionName);
+  if (cached && now - cached.time < 5000) return cached.snapshot;
+  const snapshot = await db.collection(collectionName).where("companyId", "==", company).get();
+  dashboardSnapshotCache.set(collectionName, { time: now, snapshot });
+  return snapshot;
+}
+function clearDashboardSnapshotCache() { dashboardSnapshotCache.clear(); }
+
 function err(e) {
   if (e && e.code === "auth/invalid-credential") return "Email or password is incorrect.";
   if (e && e.code === "auth/too-many-requests") return "Too many attempts. Try later.";
@@ -751,8 +765,8 @@ function render() {
       content.textContent = "Loading payment history…";
       try {
         const [paymentSnap, projectSnap] = await Promise.all([
-          db.collection("payments").where("companyId", "==", company).get(),
-          db.collection("projects").where("companyId", "==", company).get()
+          getDashboardSnapshot("payments"),
+          getDashboardSnapshot("projects")
         ]);
         const customerName = String(customer.customerName || customer.name || "").trim().toLowerCase();
         const projectName = String(customer.name || customer.projectName || "").trim().toLowerCase();
@@ -1218,8 +1232,8 @@ function yesterdayKey() {
 
 async function getBalanceSummary() {
   const [projectSnap, paymentSnap] = await Promise.all([
-    db.collection("projects").where("companyId", "==", company).get(),
-    db.collection("payments").where("companyId", "==", company).get()
+    getDashboardSnapshot("projects"),
+    getDashboardSnapshot("payments")
   ]);
   const completedProjects = projectSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
     .filter(project => String(project.status || "").trim().toLowerCase() === "completed");
@@ -1250,8 +1264,8 @@ async function getBalanceSummary() {
 
 async function getAllProjectBalanceSummary() {
   const [projectSnap, paymentSnap] = await Promise.all([
-    db.collection("projects").where("companyId", "==", company).get(),
-    db.collection("payments").where("companyId", "==", company).get()
+    getDashboardSnapshot("projects"),
+    getDashboardSnapshot("payments")
   ]);
   const payments = paymentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   return projectSnap.docs.map(doc => {
@@ -1267,8 +1281,8 @@ async function getAllProjectBalanceSummary() {
 
 async function getCompletedProjectPayments() {
   const [projectSnap, paymentSnap] = await Promise.all([
-    db.collection("projects").where("companyId", "==", company).get(),
-    db.collection("payments").where("companyId", "==", company).get()
+    getDashboardSnapshot("projects"),
+    getDashboardSnapshot("payments")
   ]);
   const payments = paymentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
   return projectSnap.docs.map(doc => {
@@ -1293,7 +1307,7 @@ async function renderMonthlySalesProjects() {
   panel.hidden = false;
   list.textContent = "Loading completed projects…";
   try {
-    const snapshot = await db.collection("projects").where("companyId", "==", company).get();
+    const snapshot = await getDashboardSnapshot("projects");
     const projects = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
       .filter(project => String(project.status || "").trim().toLowerCase() === "completed")
       .sort((a, b) => String(localDateKey(b.completedAt || b.updatedAt || b.createdAt)).localeCompare(String(localDateKey(a.completedAt || a.updatedAt || a.createdAt))));
@@ -1378,7 +1392,7 @@ async function renderMonthlyCollectionHistory() {
   panel.hidden = false;
   list.textContent = "Loading payments…";
   try {
-    const snapshot = await db.collection("payments").where("companyId", "==", company).get();
+    const snapshot = await getDashboardSnapshot("payments");
     const payments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
     const grouped = {};
     payments.forEach(payment => {
@@ -1401,7 +1415,7 @@ async function updateMonthlyCollection() {
   const target = el("monthlyCollection");
   if (!target) return;
   try {
-    const snapshot = await db.collection("payments").where("companyId", "==", company).get();
+    const snapshot = await getDashboardSnapshot("payments");
     const month = todayKey().slice(0, 7);
     const total = snapshot.docs.reduce((sum, doc) => {
       const payment = doc.data();
@@ -1415,7 +1429,7 @@ async function updateMonthlySales() {
   const target = el("monthlySales");
   if (!target || !company) return;
   try {
-    const snapshot = await db.collection("projects").where("companyId", "==", company).get();
+    const snapshot = await getDashboardSnapshot("projects");
     const month = todayKey().slice(0, 7);
     const total = snapshot.docs.reduce((sum, doc) => {
       const project = doc.data();
@@ -1565,7 +1579,7 @@ async function load() {
     for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["siteVisits", "siteVisits"], ["followups", "followups"], ["projects", "projects"], ["quotations", "quotations"], ["payments", "payments"], ["lost", "lost"], ["service", "service"], ["completedService", "completedService"], ["completedProjects", "completedProjects"], ["installations", "installations"], ["orders", "orders"], ["priceList", "priceList"]]) {
       if (!canRead(collection) || !el(countId)) continue;
       try {
-        const countSnapshot = await db.collection(storageCollection(collection)).where("companyId", "==", company).get();
+        const countSnapshot = await getDashboardSnapshot(storageCollection(collection));
         const countDocs = countSnapshot.docs.filter(doc => { const d = doc.data(); const type = d.moduleType || (storageCollection(collection) === "customers" ? "customer" : storageCollection(collection) === "quotations" ? "quotation" : collection); return type === moduleType(collection); });
         if (collection === "followups") {
           const uniqueCustomerCount = docs => {
