@@ -1583,6 +1583,14 @@ async function load() {
           el(countId).textContent = countDocs.filter(doc => !["completed", "lost"].includes(String(doc.data().status || "").trim().toLowerCase())).length;
         } else if (collection === "completedProjects" || collection === "completedService") {
           el(countId).textContent = countDocs.filter(doc => String(doc.data().status || "").trim().toLowerCase() === "completed").length;
+        } else if (collection === "siteVisits") {
+          // Match the Site Visit active list: completed/cancelled records remain in Firestore history,
+          // but are excluded from the Dashboard active count.
+          el(countId).textContent = countDocs.filter(doc => {
+            const data = doc.data() || {};
+            const status = String(data.visitStatus || data.status || "Planned").trim().toLowerCase();
+            return !["completed", "cancelled"].includes(status);
+          }).length;
         } else if (["service", "installations", "orders"].includes(collection)) {
           el(countId).textContent = countDocs.filter(doc => String(doc.data().status || "").trim().toLowerCase() !== "completed").length;
         } else {
