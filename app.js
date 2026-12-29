@@ -1320,30 +1320,39 @@ async function load() {
         return due === todayKey() && status !== "completed";
       });
 
-      // Show a customer only once in Today's Follow-ups. Older data can contain
-      // duplicate follow-up documents for the same customer (phone first, name fallback).
+      // De-duplicate Today's Follow-ups by customer identity.
+      // Prefer a normalized customer name so duplicate records with inconsistent
+      // phone formatting/values do not appear twice; use phone when name is absent.
       const normalizeFollowupPhone = value => String(value || "").replace(/\\D/g, "").slice(-10);
       const normalizeFollowupName = value => String(value || "").trim().toLowerCase().replace(/\\s+/g, " ");
-      const uniqueFollowups = new Map();
+      const recordTime = value => {
+        if (!value) return 0;
+        if (typeof value.toDate === "function") return value.toDate().getTime();
+        const parsed = new Date(value).getTime();
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+      const uniqueFollowups = [];
       rows.forEach(record => {
         const phone = normalizeFollowupPhone(record.phone || record.mobile || record.customerPhone || record.phoneNumber);
         const name = normalizeFollowupName(record.customerName || record.name || record.clientName);
-        const key = phone ? `phone:${phone}` : (name ? `name:${name}` : `id:${record.id}`);
-        const existing = uniqueFollowups.get(key);
-        const timestamp = value => {
-          if (!value) return 0;
-          if (typeof value.toDate === "function") return value.toDate().getTime();
-          const parsed = new Date(value).getTime();
-          return Number.isFinite(parsed) ? parsed : 0;
-        };
-        if (!existing ||
-            timestamp(record.updatedAt) > timestamp(existing.updatedAt) ||
-            (!timestamp(existing.updatedAt) && timestamp(record.createdAt) > timestamp(existing.createdAt))) {
-          uniqueFollowups.set(key, record);
+        const existingIndex = uniqueFollowups.findIndex(existing => {
+          const existingPhone = normalizeFollowupPhone(existing.phone || existing.mobile || existing.customerPhone || existing.phoneNumber);
+          const existingName = normalizeFollowupName(existing.customerName || existing.name || existing.clientName);
+          return Boolean((name && existingName && name === existingName) ||
+            (!name && !existingName && phone && existingPhone && phone === existingPhone));
+        });
+        if (existingIndex === -1) {
+          uniqueFollowups.push(record);
+        } else {
+          const existing = uniqueFollowups[existingIndex];
+          if (recordTime(record.updatedAt) > recordTime(existing.updatedAt) ||
+              (recordTime(record.updatedAt) === recordTime(existing.updatedAt) &&
+               recordTime(record.createdAt) > recordTime(existing.createdAt))) {
+            uniqueFollowups[existingIndex] = record;
+          }
         }
       });
-      rows = Array.from(uniqueFollowups.values());
-      rows.sort((a, b) => String(a.customerName || a.name || "").localeCompare(String(b.customerName || b.name || "")));
+      rows = uniqueFollowups;
       if (el("title")) el("title").textContent = "Today's Follow-ups";
       if (el("hint")) el("hint").textContent = "All categories due today; clear only marks the follow-up completed.";
     }
