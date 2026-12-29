@@ -1365,14 +1365,25 @@ async function load() {
         const countSnapshot = await db.collection(storageCollection(collection)).where("companyId", "==", company).get();
         const countDocs = countSnapshot.docs.filter(doc => { const d = doc.data(); const type = d.moduleType || (storageCollection(collection) === "customers" ? "customer" : storageCollection(collection) === "quotations" ? "quotation" : collection); return type === moduleType(collection); });
         if (collection === "followups") {
-          if (el("followupCustomers")) el("followupCustomers").textContent = countDocs.length;
-          const todayCount = countDocs.filter(doc => {
+          const uniqueCustomerCount = docs => {
+            const seen = new Set();
+            docs.forEach(doc => {
+              const data = doc.data() || {};
+              const name = String(data.customerName || data.name || data.clientName || "").trim().toLowerCase().replace(/\\s+/g, " ");
+              const phone = String(data.phone || data.mobile || data.customerPhone || data.phoneNumber || "").replace(/\\D/g, "").slice(-10);
+              const key = name ? `name:${name}` : (phone ? `phone:${phone}` : `id:${doc.id}`);
+              seen.add(key);
+            });
+            return seen.size;
+          };
+          if (el("followupCustomers")) el("followupCustomers").textContent = uniqueCustomerCount(countDocs);
+          const todayDocs = countDocs.filter(doc => {
             const data = doc.data();
             const status = String(data.status || "").trim().toLowerCase();
             const due = localDateKey(data.dueDate || data.nextFollowUpDate);
             return due === todayKey() && status !== "completed";
-          }).length;
-          el(countId).textContent = todayCount;
+          });
+          el(countId).textContent = uniqueCustomerCount(todayDocs);
         } else if (collection === "leads") {
           el(countId).textContent = "0";
         } else if (collection === "projects") {
