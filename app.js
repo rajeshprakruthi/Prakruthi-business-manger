@@ -1319,7 +1319,31 @@ async function load() {
         const due = localDateKey(record.dueDate || record.nextFollowUpDate);
         return due === todayKey() && status !== "completed";
       });
-      rows.sort((a, b) => String(a.customerName || "").localeCompare(String(b.customerName || "")));
+
+      // Show a customer only once in Today's Follow-ups. Older data can contain
+      // duplicate follow-up documents for the same customer (phone first, name fallback).
+      const normalizeFollowupPhone = value => String(value || "").replace(/\\D/g, "").slice(-10);
+      const normalizeFollowupName = value => String(value || "").trim().toLowerCase().replace(/\\s+/g, " ");
+      const uniqueFollowups = new Map();
+      rows.forEach(record => {
+        const phone = normalizeFollowupPhone(record.phone || record.mobile || record.customerPhone || record.phoneNumber);
+        const name = normalizeFollowupName(record.customerName || record.name || record.clientName);
+        const key = phone ? `phone:${phone}` : (name ? `name:${name}` : `id:${record.id}`);
+        const existing = uniqueFollowups.get(key);
+        const timestamp = value => {
+          if (!value) return 0;
+          if (typeof value.toDate === "function") return value.toDate().getTime();
+          const parsed = new Date(value).getTime();
+          return Number.isFinite(parsed) ? parsed : 0;
+        };
+        if (!existing ||
+            timestamp(record.updatedAt) > timestamp(existing.updatedAt) ||
+            (!timestamp(existing.updatedAt) && timestamp(record.createdAt) > timestamp(existing.createdAt))) {
+          uniqueFollowups.set(key, record);
+        }
+      });
+      rows = Array.from(uniqueFollowups.values());
+      rows.sort((a, b) => String(a.customerName || a.name || "").localeCompare(String(b.customerName || b.name || "")));
       if (el("title")) el("title").textContent = "Today's Follow-ups";
       if (el("hint")) el("hint").textContent = "All categories due today; clear only marks the follow-up completed.";
     }
