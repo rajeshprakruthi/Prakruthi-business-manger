@@ -1,1 +1,68 @@
-const C="prakruthi-pbm-v42-read-optimization",A=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./launchericon-192x192.png","./launchericon-512x512.png"];self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(A))));self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(a=>Promise.all(a.filter(x=>x!==C).map(x=>caches.delete(x))))));self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;let u=new URL(e.request.url);if(u.origin!==location.origin)return;e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))) });
+const CACHE_NAME = "prakruthi-pbm-v43-live-app";
+const ASSETS = [
+  "./",
+  "./index.html",
+  "./styles.css",
+  "./app.js",
+  "./manifest.webmanifest",
+  "./launchericon-192x192.png",
+  "./launchericon-512x512.png"
+];
+
+self.addEventListener("install", event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then(cache => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  const path = url.pathname;
+  const isAppCode = request.mode === "navigate" ||
+    path.endsWith("/app.js") ||
+    path.endsWith("/index.html") ||
+    path.endsWith("/styles.css") ||
+    path.endsWith("/sw.js");
+
+  if (isAppCode) {
+    // Prefer the latest GitHub Pages version; use cache only when offline.
+    event.respondWith(
+      fetch(request).then(response => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+        }
+        return response;
+      }).catch(() =>
+        caches.match(request).then(cached => cached || caches.match("./index.html"))
+      )
+    );
+    return;
+  }
+
+  // Cache-first for static images and other immutable assets.
+  event.respondWith(
+    caches.match(request).then(cached => cached || fetch(request).then(response => {
+      if (response && response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+      }
+      return response;
+    }))
+  );
+});
