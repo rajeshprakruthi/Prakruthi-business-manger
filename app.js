@@ -2058,7 +2058,10 @@ auth.onAuthStateChanged(async currentUser => {
   }
 });
 
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+const isNativeCapacitorApp = !!(window.Capacitor &&
+  typeof window.Capacitor.isNativePlatform === "function" &&
+  window.Capacitor.isNativePlatform());
+if ("serviceWorker" in navigator && location.protocol.startsWith("http") && !isNativeCapacitorApp) {
   navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" })
     .then(registration => registration.update())
     .catch(() => {});

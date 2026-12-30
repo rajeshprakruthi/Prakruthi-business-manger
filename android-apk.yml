@@ -6,11 +6,14 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout latest main commit
         uses: actions/checkout@v4
 
       - name: Setup Node
@@ -24,11 +27,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Prepare web app and Android assets
+      - name: Prepare latest Prakruthi web app
         run: |
+          set -e
           mkdir -p www assets
-          cp index.html app.js styles.css www/
-          cp manifest.webmanifest manifest.json sw.js www/
+          cp index.html app.js styles.css sw.js www/
+          cp manifest.webmanifest manifest.json www/
           cp launchericon-192x192.png launchericon-512x512.png www/
           cp icon-only.png assets/icon-only.png
           cp splash.png assets/splash.png
@@ -40,19 +44,16 @@ jobs:
           npx capacitor-assets generate --android
           npx cap sync android
 
-      - name: Build APK
+      - name: Build APK from current commit
         run: |
           cd android
           chmod +x gradlew
-          for attempt in 1 2 3; do
-            ./gradlew --no-daemon assembleDebug && exit 0
-            echo "Retrying build..."
-            sleep 60
-          done
-          exit 1
+          ./gradlew --no-daemon assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Prakruthi-Android-APK
+          name: Prakruthi-Android-APK-${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
