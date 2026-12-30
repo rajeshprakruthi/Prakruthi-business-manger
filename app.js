@@ -1162,10 +1162,27 @@ function render() {
       const record = rows.find(item => item.id === button.dataset.clearFollowup);
       if (!record || !canUpdate(tab)) return;
       try {
-        await db.collection(storageCollection(tab)).doc(record.id).update({ followupStatus: "Completed", status: tab === "followups" ? "Completed" : (record.status || "Pending"), followupCompletedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-        const linked = await db.collection("followups").where("companyId", "==", company).where("sourceRecordId", "==", record.id).limit(5).get();
-        for (const doc of linked.docs) await doc.ref.update({ status: "Completed", completedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        if (tab === "followups" && recentFollowupsOnly) {
+          // Clear only from Today's Follow-ups. Keep the customer active in the
+          // full Follow-up Customers register by not changing global status.
+          await db.collection("followups").doc(record.id).update({
+            todayFollowupCompletedDate: todayKey(),
+            todayFollowupCompletedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        } else {
+          await db.collection(storageCollection(tab)).doc(record.id).update({
+            followupStatus: "Completed",
+            status: record.status || "Pending",
+            followupCompletedAt: firebase.firestore.FieldValue.serverTimestamp(),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          const linked = await db.collection("followups").where("companyId", "==", company).where("sourceRecordId", "==", record.id).limit(5).get();
+          for (const doc of linked.docs) await doc.ref.update({ todayFollowupCompletedDate: todayKey(), todayFollowupCompletedAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        }
+        clearDashboardSnapshotCache();
         await load();
+        if (typeof updateDashboardCounts === "function") await updateDashboardCounts();
       } catch (error) { alert(err(error)); }
     };
   });
@@ -1572,7 +1589,8 @@ async function load() {
         rows = rows.filter(record => {
           const status = String(record.status || "").trim().toLowerCase();
           const due = localDateKey(record.dueDate || record.nextFollowUpDate);
-          return due === todayKey() && status !== "completed";
+          const clearedToday = localDateKey(record.todayFollowupCompletedDate) === todayKey();
+          return due === todayKey() && status !== "completed" && !clearedToday;
         });
       }
 
@@ -1646,7 +1664,8 @@ async function load() {
             const data = doc.data();
             const status = String(data.status || "").trim().toLowerCase();
             const due = localDateKey(data.dueDate || data.nextFollowUpDate);
-            return due === todayKey() && status !== "completed";
+            const clearedToday = localDateKey(data.todayFollowupCompletedDate) === todayKey();
+            return due === todayKey() && status !== "completed" && !clearedToday;
           });
           el(countId).textContent = uniqueCustomerCount(todayDocs);
         } else if (collection === "leads") {
