@@ -856,8 +856,10 @@ function render() {
       deleteButton.disabled = true;
       try {
         await db.collection("payments").doc(paymentId).delete();
+        clearDashboardSnapshotCache();
+        dashboardSnapshotCache.clear();
         await load();
-        updateMonthlyCollection();
+        await updateMonthlyCollection();
         alert("Payment deleted successfully. Balance updated.");
       } catch (error) {
         deleteButton.disabled = false;
@@ -894,8 +896,10 @@ function render() {
             reference: form.elements.reference.value.trim(),
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
           });
+          clearDashboardSnapshotCache();
+          dashboardSnapshotCache.clear();
           await load();
-          updateMonthlyCollection();
+          await updateMonthlyCollection();
           alert("Payment details updated successfully.");
         } catch (error) {
           form.querySelector("[data-edit-payment-msg]").textContent = err(error);
@@ -944,9 +948,12 @@ function render() {
           createdAt: firebase.firestore.FieldValue.serverTimestamp(),
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+        clearDashboardSnapshotCache();
+        dashboardSnapshotCache.clear();
         form.reset();
         await load();
-        alert("Customer payment saved successfully.");
+        await updateMonthlyCollection();
+        alert("Customer payment saved successfully. Monthly Collection updated.");
       } catch (error) {
         if (msg) msg.textContent = err(error);
         submit.disabled = false;
