@@ -523,165 +523,125 @@ function render() {
   }).join("") || (tab === "payments" ? '<div class="empty">No payment records yet.</div>' : '<div class="empty">No records yet.</div>');
 
   if (tab === "payments") {
-    records.insertAdjacentHTML("afterbegin", '<div id="allProjectBalances" class="balance-summary"><h3>All Projects – Pending Payment Details</h3><p>Loading balances…</p></div><div id="completedProjectPayments" class="balance-summary"><h3>Completed Projects – Payment Details</h3><p>Loading completed projects…</p></div><div id="customerBalances" class="balance-summary"><h3>Completed Projects – Customer-wise Balance</h3><p>Loading balances…</p></div>');
-    getAllProjectBalanceSummary().then(items => {
-      const panel = el("allProjectBalances");
-      if (!panel) return;
-      panel.innerHTML = '<h3>All Projects – Pending Payment Details</h3>' + (items.length ? items.map(item => `<div class="record" style="display:block"><button type="button" data-payment-expand="${escapeHtml(item.id)}" data-payment-customer="${escapeHtml(item.customerName)}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;background:transparent;padding:8px 0;text-align:left;cursor:pointer;color:inherit"><span><b>${escapeHtml(item.customerName)}</b><small style="display:block">${escapeHtml(item.projectName)} · Project Amount: ₹${item.projectAmount.toLocaleString("en-IN")} · Total Paid: ₹${item.received.toLocaleString("en-IN")}</small></span><b>Balance: ₹${item.balance.toLocaleString("en-IN")}</b></button><div data-payment-expand-details="${escapeHtml(item.id)}" hidden style="padding:8px 12px;margin:4px 0 8px;border-left:3px solid #d6b85a;background:#f8fafc;border-radius:6px">Loading payment details…</div></div>`).join("") : "<p>No project balances available.</p>");
-    }).catch(error => { const panel = el("allProjectBalances"); if (panel) panel.innerHTML = '<h3>All Projects – Pending Payment Details</h3><p>' + escapeHtml(err(error)) + '</p>'; });
-    getCompletedProjectPayments().then(items => {
-      const panel = el("completedProjectPayments");
-      if (!panel) return;
-      if (!items.length) {
-        panel.innerHTML = '<h3>Completed Projects – Payment Details</h3><p>No completed projects yet.</p>';
-        return;
-      }
-      panel.innerHTML = '<h3>Completed Projects – Payment Details</h3>' + items.map(item =>
-        `<div class="record" style="display:block"><button type="button" data-payment-expand="${escapeHtml(item.id)}" data-payment-customer="${escapeHtml(item.customerName)}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;background:transparent;padding:8px 0;text-align:left;cursor:pointer;color:inherit"><span><b>${escapeHtml(item.customerName)}</b><small style="display:block">${escapeHtml(item.projectName)} · Project Amount: ₹${item.projectAmount.toLocaleString("en-IN")} · Total Paid: ₹${item.received.toLocaleString("en-IN")}</small></span><b>Balance: ₹${item.balance.toLocaleString("en-IN")}</b></button><div data-payment-expand-details="${escapeHtml(item.id)}" hidden style="padding:8px 12px;margin:4px 0 8px;border-left:3px solid #d6b85a;background:#f8fafc;border-radius:6px">Loading payment details…</div></div>`
-      ).join("");
-    }).catch(e => {
-      const panel = el("completedProjectPayments");
-      if (panel) panel.innerHTML = '<h3>Completed Projects – Payment Details</h3><p>' + escapeHtml(err(e)) + '</p>';
-    });
-    const bindPaymentDetailExpand = panelId => {
-      const panel = el(panelId);
-      if (!panel || panel.dataset.paymentExpandBound === "1") return;
-      panel.dataset.paymentExpandBound = "1";
-      panel.addEventListener("click", async event => {
-        const projectButton = event.target.closest("[data-payment-expand]");
-        const customerButton = event.target.closest("[data-payment-expand-customer]");
-        const button = projectButton || customerButton;
-        if (!button || !panel.contains(button)) return;
-        const key = projectButton ? projectButton.dataset.paymentExpand : customerButton.dataset.paymentExpandCustomer;
-        const details = projectButton
-          ? panel.querySelector(`[data-payment-expand-details="${CSS.escape(key)}"]`)
-          : panel.querySelector(`[data-payment-customer-details="${CSS.escape(key)}"]`);
-        if (!details) return;
-        details.hidden = !details.hidden;
-        if (details.hidden || details.dataset.loaded === "1") return;
-        details.textContent = "Loading payment details…";
-        try {
-          const snapshot = await getDashboardSnapshot("payments");
-          const norm = value => String(value || "").trim().toLowerCase();
-          const payments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(payment =>
-            projectButton
-              ? (payment.projectId && payment.projectId === key) || (!payment.projectId && norm(payment.customerName) === norm(button.dataset.paymentCustomer))
-              : norm(payment.customerName) === norm(key)
-          ).sort((a,b) => String(b.date || "").localeCompare(String(a.date || "")));
-          details.dataset.loaded = "1";
-          const historyHtml = payments.length ? payments.map(payment =>
-            `<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid #e2e8f0"><span><b>${escapeHtml(payment.date || "No date")}</b><small style="display:block">${escapeHtml(payment.method || "")}${payment.reference ? " · " + escapeHtml(payment.reference) : ""}</small></span><b>₹${Number(payment.amount || 0).toLocaleString("en-IN")}</b></div>`
-          ).join("") : "<p>No payment details recorded.</p>";
-          const projectId = projectButton ? key : "";
-          const customerName = projectButton ? (button.dataset.paymentCustomer || "") : key;
-          const actionsHtml = projectId ? `
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-              ${canCreate("payments") ? `<button type="button" data-inline-add-payment="${escapeHtml(projectId)}" data-inline-payment-customer="${escapeHtml(customerName)}">+ Add Payment</button>` : ""}
-              ${canUpdate("projects") ? `<button type="button" data-inline-followup-toggle="${escapeHtml(projectId)}">Set Follow-up Date</button>` : ""}
-            </div>
-            ${canCreate("payments") ? `<form data-inline-payment-form="${escapeHtml(projectId)}" hidden style="margin-top:10px;padding:10px;border:1px solid #dbe2ea;border-radius:8px"><b>Add Payment</b><label style="display:block;margin:7px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:7px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:7px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:7px 0">Reference (optional)<input name="reference" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button><small data-inline-payment-msg style="display:block;margin-top:6px"></small></form>` : ""}
-            ${canUpdate("projects") ? `<form data-inline-followup-form="${escapeHtml(projectId)}" hidden style="margin-top:10px;padding:10px;border:1px solid #dbe2ea;border-radius:8px"><b>Follow-up Date</b><label style="display:block;margin:7px 0">Next follow-up date<input name="nextDate" type="date" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:7px 0">Remark (optional)<textarea name="remark" style="display:block;width:100%;padding:8px;box-sizing:border-box"></textarea></label><button type="submit">Save Follow-up Date</button><small data-inline-followup-msg style="display:block;margin-top:6px"></small></form>` : ""}
-          ` : "";
-          details.innerHTML = historyHtml + actionsHtml;
-        } catch (error) { details.textContent = err(error); }
+    records.innerHTML = '<div id="customerPaymentSummary" class="balance-summary"><h3>Customer-wise Payment Summary</h3><p>Loading customer balances…</p></div>';
+    const panel = el("customerPaymentSummary");
+    try {
+      const [projectSnap, paymentSnap] = await Promise.all([
+        getDashboardSnapshot("projects"),
+        getDashboardSnapshot("payments")
+      ]);
+      const projects = projectSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const payments = paymentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      const norm = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const groups = new Map();
+      projects.forEach(project => {
+        const customerName = String(project.customerName || project.name || project.projectName || "Unknown customer").trim();
+        const key = norm(customerName);
+        if (!groups.has(key)) groups.set(key, { key, customerName, projects: [], projectAmount: 0, received: 0 });
+        const group = groups.get(key);
+        group.projects.push(project);
+        group.projectAmount += Number(project.value || project.amount || 0);
       });
-    };
-    const bindInlinePaymentActions = panelId => {
-      const panel = el(panelId);
-      if (!panel || panel.dataset.inlineActionsBound === "1") return;
-      panel.dataset.inlineActionsBound = "1";
+      payments.forEach(payment => {
+        let group = null;
+        if (payment.projectId) {
+          const project = projects.find(item => item.id === payment.projectId);
+          if (project) group = groups.get(norm(project.customerName || project.name || project.projectName || ""));
+        }
+        if (!group) group = groups.get(norm(payment.customerName));
+        if (!group && payment.customerName) {
+          const key = norm(payment.customerName);
+          group = { key, customerName: String(payment.customerName).trim(), projects: [], projectAmount: 0, received: 0 };
+          groups.set(key, group);
+        }
+        if (group) group.received += Number(payment.amount || 0);
+      });
+      const customerGroups = Array.from(groups.values()).map((group, index) => ({
+        ...group,
+        balance: Math.max(0, group.projectAmount - group.received),
+        rowId: `payment-customer-${index}`
+      })).sort((a,b) => a.customerName.localeCompare(b.customerName));
+      if (!panel) return;
+      panel.innerHTML = '<h3>Customer-wise Payment Summary</h3>' + (customerGroups.length ? customerGroups.map(group =>
+        `<div class="record" style="display:block;border-bottom:1px solid #e5e7eb;padding:10px 0"><button type="button" data-customer-payment-toggle="${escapeHtml(group.rowId)}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;background:transparent;padding:6px 0;text-align:left;cursor:pointer;color:inherit"><span><b>${escapeHtml(group.customerName)}</b><small style="display:block">${group.projects.length} project(s) · Project Amount: ₹${group.projectAmount.toLocaleString("en-IN")} · Paid: ₹${group.received.toLocaleString("en-IN")}</small></span><b>Balance: ₹${group.balance.toLocaleString("en-IN")}</b></button><div data-customer-payment-details="${escapeHtml(group.rowId)}" hidden style="padding:10px;margin-top:6px;border-left:3px solid #d6b85a;background:#f8fafc;border-radius:6px">${group.projects.map(project => {
+          const projectName = project.name || project.projectName || "Project";
+          const matched = payments.filter(payment => payment.projectId === project.id || (!payment.projectId && norm(payment.customerName) === norm(group.customerName)));
+          const received = matched.reduce((sum,payment) => sum + Number(payment.amount || 0),0);
+          const amount = Number(project.value || project.amount || 0);
+          const balance = Math.max(0,amount-received);
+          return `<div style="padding:8px 0;border-bottom:1px solid #e2e8f0"><b>${escapeHtml(projectName)}</b><small style="display:block">Project Amount: ₹${amount.toLocaleString("en-IN")} · Paid: ₹${received.toLocaleString("en-IN")} · Balance: ₹${balance.toLocaleString("en-IN")}</small>${matched.length ? matched.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(payment=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0"><span>${escapeHtml(payment.date||"No date")} · ${escapeHtml(payment.method||"")}${payment.reference?" · "+escapeHtml(payment.reference):""}</span><b>₹${Number(payment.amount||0).toLocaleString("en-IN")}</b></div>`).join("") : '<small>No payments recorded.</small>'}${canCreate("payments") ? `<button type="button" data-customer-add-payment="${escapeHtml(project.id)}" style="margin:7px 6px 4px 0">+ Add Payment</button><form data-customer-payment-form="${escapeHtml(project.id)}" hidden style="padding:8px;border:1px solid #dbe2ea;border-radius:8px"><label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><label>Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><label>Payment Method<select name="method" required style="display:block;width:100%;padding:7px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label>Reference (optional)<input name="reference" style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><button type="submit">Save Payment</button><small data-customer-payment-msg></small></form>` : ""}${canUpdate("projects") ? `<button type="button" data-customer-followup-toggle="${escapeHtml(project.id)}" style="margin:7px 0 4px">Set Follow-up Date</button><form data-customer-followup-form="${escapeHtml(project.id)}" hidden style="padding:8px;border:1px solid #dbe2ea;border-radius:8px"><label>Next follow-up date<input name="nextDate" type="date" value="${escapeHtml(project.dueDate || project.nextFollowUpDate || "")}" required style="display:block;width:100%;padding:7px;box-sizing:border-box"></label><label>Remark (optional)<textarea name="remark" style="display:block;width:100%;padding:7px;box-sizing:border-box"></textarea></label><button type="submit">Save Follow-up Date</button><small data-customer-followup-msg></small></form>` : ""}</div>`;
+        }).join("") || '<p>No project records. Payment history is shown below.</p>'}</div></div>`
+      ).join("") : "<p>No customer payment records yet.</p>");
       panel.addEventListener("click", event => {
-        const addButton = event.target.closest("[data-inline-add-payment]");
-        if (addButton) {
-          const form = panel.querySelector(`[data-inline-payment-form="${addButton.dataset.inlineAddPayment}"]`);
+        const customerButton = event.target.closest("[data-customer-payment-toggle]");
+        if (customerButton) {
+          const details = panel.querySelector(`[data-customer-payment-details="${customerButton.dataset.customerPaymentToggle}"]`);
+          if (details) details.hidden = !details.hidden;
+          return;
+        }
+        const addPayment = event.target.closest("[data-customer-add-payment]");
+        if (addPayment) {
+          const form = panel.querySelector(`[data-customer-payment-form="${addPayment.dataset.customerAddPayment}"]`);
           if (form) form.hidden = !form.hidden;
           return;
         }
-        const followupButton = event.target.closest("[data-inline-followup-toggle]");
-        if (followupButton) {
-          const form = panel.querySelector(`[data-inline-followup-form="${followupButton.dataset.inlineFollowupToggle}"]`);
+        const followup = event.target.closest("[data-customer-followup-toggle]");
+        if (followup) {
+          const form = panel.querySelector(`[data-customer-followup-form="${followup.dataset.customerFollowupToggle}"]`);
           if (form) form.hidden = !form.hidden;
         }
       });
       panel.addEventListener("submit", async event => {
-        const paymentForm = event.target.closest("[data-inline-payment-form]");
-        const followupForm = event.target.closest("[data-inline-followup-form]");
+        const paymentForm = event.target.closest("[data-customer-payment-form]");
+        const followupForm = event.target.closest("[data-customer-followup-form]");
         if (!paymentForm && !followupForm) return;
         event.preventDefault();
         const form = paymentForm || followupForm;
-        const projectId = form.dataset.inlinePaymentForm || form.dataset.inlineFollowupForm;
-        const msg = form.querySelector(paymentForm ? "[data-inline-payment-msg]" : "[data-inline-followup-msg]");
+        const projectId = paymentForm ? paymentForm.dataset.customerPaymentForm : followupForm.dataset.customerFollowupForm;
         const submit = form.querySelector('button[type="submit"]');
+        const msg = form.querySelector(paymentForm ? "[data-customer-payment-msg]" : "[data-customer-followup-msg]");
         submit.disabled = true;
         try {
+          const project = projects.find(item => item.id === projectId);
+          if (!project) throw new Error("Project not found.");
           if (paymentForm) {
             if (!canCreate("payments")) throw new Error("You do not have permission to add payments.");
             const amount = Number(form.elements.amount.value || 0);
             const date = form.elements.date.value;
             const method = form.elements.method.value;
             if (!(amount > 0) || !date || !method) throw new Error("Enter amount, payment date and method.");
-            const projectSnap = await db.collection("projects").doc(projectId).get();
-            if (!projectSnap.exists) throw new Error("Project not found.");
-            const project = projectSnap.data() || {};
             await db.collection("payments").add({
-              companyId: company,
-              customerName: project.customerName || project.name || project.projectName || "",
-              customerId: project.customerId || "",
-              projectId,
-              projectName: project.name || project.projectName || "",
-              phone: project.phone || project.mobile || "",
-              amount, date, method,
+              companyId: company, customerName: project.customerName || project.name || project.projectName || "",
+              customerId: project.customerId || "", projectId, projectName: project.name || project.projectName || "",
+              phone: project.phone || project.mobile || "", amount, date, method,
               reference: form.elements.reference.value.trim(),
               createdAt: firebase.firestore.FieldValue.serverTimestamp(),
               updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             });
-            clearDashboardSnapshotCache();
-            dashboardSnapshotCache.clear();
             if (msg) msg.textContent = "Payment saved.";
-            form.reset();
-            await updateMonthlyCollection();
           } else {
             if (!canUpdate("projects")) throw new Error("You do not have permission to update follow-ups.");
             const nextDate = form.elements.nextDate.value;
             if (!nextDate) throw new Error("Select a follow-up date.");
             await db.collection("projects").doc(projectId).update({
-              dueDate: nextDate,
-              nextFollowUpDate: nextDate,
-              followupDate: nextDate,
+              dueDate: nextDate, nextFollowUpDate: nextDate, followupDate: nextDate,
               followupRemark: form.elements.remark.value.trim(),
               updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             });
-            clearDashboardSnapshotCache();
-            dashboardSnapshotCache.clear();
             if (msg) msg.textContent = "Follow-up date saved.";
-            form.reset();
           }
+          clearDashboardSnapshotCache();
+          dashboardSnapshotCache.clear();
+          await updateMonthlyCollection();
           await load();
         } catch (error) {
           if (msg) msg.textContent = err(error);
           else alert(err(error));
         } finally { submit.disabled = false; }
       });
-    };
-    bindInlinePaymentActions("allProjectBalances");
-    bindInlinePaymentActions("completedProjectPayments");
-    bindPaymentDetailExpand("allProjectBalances");
-    bindPaymentDetailExpand("completedProjectPayments");
-    bindPaymentDetailExpand("customerBalances");
-    getBalanceSummary().then(balances => {
-      const panel = el("customerBalances");
-      if (!panel) return;
-      if (!balances.length) {
-        panel.innerHTML = '<h3>Completed Projects – Customer-wise Balance</h3><p>No completed project payment amounts recorded yet.</p>';
-        return;
-      }
-      panel.innerHTML = '<h3>Completed Projects – Customer-wise Balance</h3>' + balances.map(item =>
-        `<div class="record" style="display:block"><button type="button" data-payment-expand-customer="${escapeHtml(item.customerName)}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;background:transparent;padding:8px 0;text-align:left;cursor:pointer;color:inherit"><span><b>${escapeHtml(item.customerName)}</b><small style="display:block">Project: ₹${item.projectAmount.toLocaleString("en-IN")} · Received: ₹${item.received.toLocaleString("en-IN")}</small></span><b>Balance: ₹${item.balance.toLocaleString("en-IN")}</b></button><div data-payment-customer-details="${escapeHtml(item.customerName)}" hidden style="padding:8px 12px;margin:4px 0 8px;border-left:3px solid #d6b85a;background:#f8fafc;border-radius:6px">Loading payment details…</div></div>`
-      ).join("");
-    }).catch(e => {
-      const panel = el("customerBalances");
-      if (panel) panel.innerHTML = '<h3>Completed Projects – Customer-wise Balance</h3><p>' + escapeHtml(err(e)) + '</p>';
-    });
+    } catch (error) {
+      if (panel) panel.innerHTML = '<h3>Customer-wise Payment Summary</h3><p>' + escapeHtml(err(error)) + '</p>';
+    }
   }
 
   records.querySelectorAll("[data-toggle-actions]").forEach(button => {
