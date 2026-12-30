@@ -92,6 +92,7 @@ function configureNavigation() {
   });
 }
 function updateDashboard() {
+  if (el("clearBusinessData")) el("clearBusinessData").hidden = !isAdmin();
   if (el("useremail")) el("useremail").textContent = `${user.email || ""} · ${role()}`;
   configureNavigation();
   const allowed = Object.keys(defs).filter(canRead);
@@ -1646,6 +1647,54 @@ async function load() {
     rows = [];
     showMessage(err(x));
   }
+}
+
+
+// Permanently delete this company's business records only. User accounts and app code are preserved.
+if (el("clearBusinessData")) {
+  el("clearBusinessData").onclick = async () => {
+    if (!isAdmin()) return;
+    const first = window.confirm("This will permanently delete ALL Prakruthi business records: customers, leads, follow-ups, site visits, projects, quotations, payments, service, installations, orders, lost records and price-list records. User accounts and app settings will remain. Continue?");
+    if (!first) return;
+    const phrase = window.prompt('Type CLEAR PRAKRUTHI DATA to confirm permanent deletion:');
+    if (phrase !== "CLEAR PRAKRUTHI DATA") {
+      window.alert("Confirmation did not match. No records were deleted.");
+      return;
+    }
+    const button = el("clearBusinessData");
+    button.disabled = true;
+    const oldText = button.textContent;
+    button.textContent = "Clearing records…";
+    const collections = ["customers", "followups", "siteVisits", "projects", "quotations", "payments"];
+    let deleted = 0;
+    try {
+      for (const collectionName of collections) {
+        while (true) {
+          const snap = await db.collection(collectionName)
+            .where("companyId", "==", company).limit(450).get();
+          if (snap.empty) break;
+          const batch = db.batch();
+          snap.docs.forEach(doc => batch.delete(doc.ref));
+          await batch.commit();
+          deleted += snap.size;
+        }
+      }
+      clearDashboardSnapshotCache();
+      rows = [];
+      showMessage("All business records have been cleared.");
+      await updateDashboard();
+      await updateMonthlySales();
+      await updateMonthlyCollection();
+      await load();
+      window.alert(`Completed. ${deleted} business records deleted. User accounts and app structure were preserved.`);
+    } catch (error) {
+      clearDashboardSnapshotCache();
+      window.alert(`Deletion stopped after ${deleted} records. Error: ${err(error)}. Some records may remain; contact the Admin before retrying.`);
+    } finally {
+      button.disabled = false;
+      button.textContent = oldText;
+    }
+  };
 }
 
 auth.onAuthStateChanged(async currentUser => {
