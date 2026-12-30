@@ -1048,6 +1048,7 @@ function render() {
         const customerData = {
           ...sourceData,
           companyId: company,
+          moduleType: "customer",
           name: customerName, customerName,
           phone: record.phone || "", email: record.email || "",
           address: siteAddress, siteAddress,
@@ -1076,6 +1077,7 @@ function render() {
         const projectData = {
           ...sourceData,
           companyId: company,
+          moduleType: "projects",
           name: record.projectName || service || `Project - ${customerName}`,
           customerName,
           customerId: customerRef.id,
@@ -1525,6 +1527,9 @@ async function load() {
     rows = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(record => {
       const type = record.moduleType || (storageCollection(loadingTab) === "customers" ? "customer" : storageCollection(loadingTab) === "quotations" ? "quotation" : loadingTab);
       if (loadingTab === "leads" || loadingTab === "lost") return type === moduleType(loadingTab);
+      // Older quotation conversions inherited moduleType:"quotation" from sourceData.
+      // Keep those already-created customer/project records visible by their sourceQuotationId.
+      if ((loadingTab === "customers" || loadingTab === "projects") && record.sourceQuotationId) return true;
       return type === moduleType(loadingTab);
     });
     if (loadingTab === "leads") rows = [];
@@ -1654,7 +1659,7 @@ async function load() {
       if (!canRead(collection) || !el(countId)) continue;
       try {
         const countSnapshot = await getDashboardSnapshot(storageCollection(collection));
-        const countDocs = countSnapshot.docs.filter(doc => { const d = doc.data(); const type = d.moduleType || (storageCollection(collection) === "customers" ? "customer" : storageCollection(collection) === "quotations" ? "quotation" : collection); return type === moduleType(collection); });
+        const countDocs = countSnapshot.docs.filter(doc => { const d = doc.data(); const type = d.moduleType || (storageCollection(collection) === "customers" ? "customer" : storageCollection(collection) === "quotations" ? "quotation" : collection); if ((collection === "customers" || collection === "projects") && d.sourceQuotationId) return true; return type === moduleType(collection); });
         if (collection === "followups") {
           const uniqueCustomerCount = docs => {
             const seen = new Set();
