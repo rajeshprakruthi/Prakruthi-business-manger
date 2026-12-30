@@ -480,11 +480,11 @@ async function render() {
     const statusForm = tab === "projects" && canUpdate("projects") ? `<form data-status-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:360px"><label style="display:block;margin:8px 0">Project Status<select name="status" required style="display:block;width:100%;padding:8px;margin-top:4px"><option value="Enquiry" ${record.status === "Enquiry" ? "selected" : ""}>Enquiry</option><option value="Planning" ${record.status === "Planning" ? "selected" : ""}>Planning</option><option value="In progress" ${record.status === "In progress" ? "selected" : ""}>In progress</option><option value="Completed" ${record.status === "Completed" ? "selected" : ""}>Completed</option><option value="On hold" ${record.status === "On hold" ? "selected" : ""}>On hold</option></select></label><button type="submit">Save Status</button> <button type="button" data-status-cancel="${escapeHtml(record.id)}">Cancel</button><small data-status-msg style="display:block;margin-top:6px"></small></form>` : "";
     const paymentDetailsPanel = (tab === "customers" || tab === "projects") ? `<div data-payment-details-panel="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px"><b>Payment Details</b><div data-payment-details-content>Loading…</div></div>` : "";
     const paymentForm = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<form data-payment-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Customer Payment</b><label style="display:block;margin:8px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:8px 0">Transaction Reference (optional)<input name="reference" type="text" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button> <button type="button" data-payment-cancel="${escapeHtml(record.id)}">Cancel</button><small data-payment-msg style="display:block;margin-top:6px"></small></form>` : "";
-    const nextFollowupButton = (["followups", "quotations", "service", "completedService", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Add Next Follow-up Date</button>` : "";
+    const nextFollowupButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Add Next Follow-up Date</button>` : "";
     const siteVisitSourceTabs = ["followups", "customers", "projects", "completedProjects", "quotations", "service", "completedService", "installations", "payments", "leads", "orders", "lost"];
     const siteVisitButton = siteVisitSourceTabs.includes(tab) && canCreate("siteVisits") ? `<button type="button" data-site-visit-toggle="${escapeHtml(record.id)}">Site Visit</button>` : "";
     const siteVisitForm = siteVisitSourceTabs.includes(tab) && canCreate("siteVisits") ? `<form data-site-visit-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Site Visit</b><label style="display:block;margin:8px 0">Visit Date<input type="date" name="visitDate" required value="${todayKey()}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Visit Purpose<select name="purpose" required style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"><option value="">Select purpose</option><option>New Enquiry</option><option>Measurement</option><option>Demo</option><option>Quotation Discussion</option><option>Installation Inspection</option><option>Service Inspection</option><option>Other</option></select></label><label style="display:block;margin:8px 0">Remarks (Optional)<textarea name="remarks" placeholder="Enter site visit remarks (optional)" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea><small>Remarks are optional.</small></label><button type="submit">Save Site Visit</button> <button type="button" data-site-visit-cancel="${escapeHtml(record.id)}">Cancel</button><small data-site-visit-msg style="display:block;margin-top:6px"></small></form>` : "";
-    const nextFollowupForm = (["followups", "quotations", "service", "completedService", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark (Optional)<textarea name="nextRemark" placeholder="Enter follow-up remark (optional)" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
+    const nextFollowupForm = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark (Optional)<textarea name="nextRemark" placeholder="Enter follow-up remark (optional)" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
     const phoneDigits = String(record.phone || "").replace(/[^0-9]/g, "");
     const whatsappDigits = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits;
     const phoneLine = record.phone ? `<div style="margin-top:5px"><button type="button" data-phone-toggle="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;color:#2563eb;text-decoration:underline;cursor:pointer;font-size:13px">📞 ${escapeHtml(record.phone)}</button><div data-phone-options="${escapeHtml(record.id)}" hidden style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><a href="tel:${escapeHtml(phoneDigits)}" style="display:inline-block;padding:6px 11px;background:#e8f1ff;border-radius:6px;text-decoration:none;color:#174ea6">📞 Call</a><a href="https://wa.me/${escapeHtml(whatsappDigits)}" target="_blank" rel="noopener" style="display:inline-block;padding:6px 11px;background:#e7f7ed;border-radius:6px;text-decoration:none;color:#16733a">WhatsApp</a></div></div>` : "";
@@ -905,14 +905,34 @@ async function render() {
       const amount = Number(String(value).replace(/,/g, "").trim());
       if (!Number.isFinite(amount) || amount <= 0) { alert("Enter a valid payment amount."); return; }
       const date = prompt("Payment Date (YYYY-MM-DD):", todayKey());
-      if (date === null || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) { alert("Enter a valid payment date."); return; }
+      if (date === null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert("Enter a valid payment date."); return; }
       const method = prompt("Payment Method (UPI / Bank / Cash / Cheque):", "Cash");
       if (method === null || !method.trim()) return;
       const pending = Number(record.billPendingAmount || record.balanceAmount || 0);
       if (pending > 0 && amount > pending) { alert("Payment cannot exceed the pending bill amount."); return; }
       try {
-        await db.collection("payments").add({ companyId: company, customerName: record.customerName || record.name || "", customerId: record.customerId || "", projectId: record.projectId || "", projectName: record.name || record.projectName || "Service", phone: record.phone || "", amount, date, method: method.trim(), reference: "", sourceType: "service", sourceRecordId: record.id, createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
-        await db.collection(storageCollection("completedService")).doc(record.id).update({ billPendingAmount: Math.max(0, pending - amount), balanceAmount: Math.max(0, pending - amount), totalPaid: Number(record.totalPaid || 0) + amount, updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+        const paymentRef = db.collection("payments").doc();
+        const serviceRef = db.collection(storageCollection("completedService")).doc(record.id);
+        const batch = db.batch();
+        batch.set(paymentRef, {
+          companyId: company,
+          customerName: record.customerName || record.name || record.customer || "",
+          customerId: record.customerId || "",
+          projectId: record.projectId || "",
+          projectName: record.name || record.projectName || "Service",
+          phone: record.phone || "",
+          amount, date, method: method.trim(), reference: "",
+          sourceType: "service", sourceRecordId: record.id,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        batch.update(serviceRef, {
+          billPendingAmount: Math.max(0, pending - amount),
+          balanceAmount: Math.max(0, pending - amount),
+          totalPaid: Number(record.totalPaid || 0) + amount,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        await batch.commit();
         clearDashboardSnapshotCache(); dashboardSnapshotCache.clear(); await updateMonthlyCollection(); await load(); alert("Payment saved.");
       } catch (error) { alert(err(error)); }
     };
@@ -923,7 +943,7 @@ async function render() {
       if (!record || !canUpdate("completedService")) return;
       const date = prompt("Next Follow-up Date (YYYY-MM-DD):", record.dueDate || record.nextFollowUpDate || todayKey());
       if (date === null) return;
-      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) { alert("Enter a valid follow-up date."); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert("Enter a valid follow-up date."); return; }
       const remark = prompt("Follow-up Remark (optional):", "");
       if (remark === null) return;
       try {
