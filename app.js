@@ -424,7 +424,7 @@ function quotationEditor(record) {
     </form>`;
 }
 
-function render() {
+async function render() {
   const records = el("records");
   if (!records) return;
   if (!rows.length && tab !== "payments") {
