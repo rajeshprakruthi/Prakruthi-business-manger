@@ -1920,16 +1920,36 @@ async function load() {
             return String(data.status || "").trim().toLowerCase() !== "converted" && !data.convertedAt;
           }).length;
         } else if (collection === "payments") {
-          // Dashboard Payments card counts unique customers, not individual payment transactions.
-          const uniquePaymentCustomers = new Set();
-          countDocs.forEach(doc => {
+          // Match the Payments page: count only customers with an outstanding project balance.
+          const projectSnapshot = await getDashboardSnapshot(storageCollection("projects"));
+          const projectDocs = projectSnapshot.docs.filter(doc => {
             const data = doc.data() || {};
-            const name = String(data.customerName || data.name || data.clientName || "").trim().toLowerCase().replace(/\\s+/g, " ");
-            const phone = String(data.phone || data.mobile || data.customerPhone || data.phoneNumber || "").replace(/\\D/g, "").slice(-10);
-            const key = phone ? `phone:${phone}` : (name ? `name:${name}` : `payment:${doc.id}`);
-            uniquePaymentCustomers.add(key);
+            return !["lost", "cancelled"].includes(String(data.status || "").trim().toLowerCase());
           });
-          el(countId).textContent = uniquePaymentCustomers.size;
+          const projectRows = projectDocs.map(doc => ({ id: doc.id, ...(doc.data() || {}) }));
+          const normPaymentCustomer = value => String(value || "").trim().toLowerCase().replace(/\\s+/g, " ");
+          const customerBalances = new Map();
+          projectRows.forEach(project => {
+            const customerName = project.customerName || project.name || project.projectName || "Unknown customer";
+            const key = normPaymentCustomer(customerName);
+            const group = customerBalances.get(key) || { amount: 0, paid: 0 };
+            group.amount += Number(project.value || project.amount || 0);
+            customerBalances.set(key, group);
+          });
+          countDocs.forEach(doc => {
+            const payment = doc.data() || {};
+            let key = "";
+            if (payment.projectId) {
+              const project = projectRows.find(item => item.id === payment.projectId);
+              if (project) key = normPaymentCustomer(project.customerName || project.name || project.projectName);
+            }
+            if (!key) key = normPaymentCustomer(payment.customerName || payment.name || payment.clientName);
+            if (key && customerBalances.has(key)) {
+              customerBalances.get(key).paid += Number(payment.amount || 0);
+            }
+          });
+          el(countId).textContent = Array.from(customerBalances.values())
+            .filter(group => Math.max(0, group.amount - group.paid) > 0).length;
         } else if (collection === "leads") {
           el(countId).textContent = "0";
         } else if (collection === "projects") {
