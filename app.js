@@ -1657,7 +1657,11 @@ async function load() {
             const data = doc.data() || {};
             const status = String(data.status || "").trim().toLowerCase();
             const followupStatus = String(data.followupStatus || "").trim().toLowerCase();
-            return status !== "lost" && followupStatus !== "lost" && !data.lostAt;
+            // Keep the dashboard count identical to the active Follow-ups list.
+            // Completed / quoted / lost records remain in history but are not active customers.
+            return !["lost", "completed"].includes(status) &&
+              !["lost", "quote", "quoted", "completed"].includes(followupStatus) &&
+              !data.lostAt;
           });
           if (el("followupCustomers")) el("followupCustomers").textContent = uniqueCustomerCount(visibleFollowupDocs);
           const todayDocs = visibleFollowupDocs.filter(doc => {
