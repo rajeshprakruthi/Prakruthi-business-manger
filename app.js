@@ -53,6 +53,46 @@ async function getDashboardSnapshot(collectionName) {
 }
 function clearDashboardSnapshotCache() { dashboardSnapshotCache.clear(); }
 
+// Admin-only destructive reset for this company's business records.
+// User accounts and Firebase Authentication are intentionally preserved.
+async function clearAllBusinessRecords() {
+  if (!isAdmin()) { alert("Only the Admin can clear business records."); return; }
+  const collections = ["customers", "followups", "projects", "quotations", "payments", "siteVisits"];
+  const first = confirm("ಎಚ್ಚರಿಕೆ: Customers, Leads, Follow-ups, Lost, Service, Installations, Orders, Price List, Quotations, Projects, Site Visits ಮತ್ತು Payments ಎಲ್ಲ ದಾಖಲೆಗಳನ್ನೂ ಶಾಶ್ವತವಾಗಿ ಅಳಿಸಬೇಕೇ?\n\nLogin ಮತ್ತು User Accounts ಉಳಿಯುತ್ತವೆ.");
+  if (!first) return;
+  const second = prompt('ಖಚಿತಪಡಿಸಲು CLEAR ಎಂದು ಟೈಪ್ ಮಾಡಿ:');
+  if (second !== "CLEAR") { alert("Cancelled. ಯಾವುದೇ ದಾಖಲೆ ಅಳಿಸಲಾಗಿಲ್ಲ."); return; }
+  const button = document.getElementById("clearBusinessData");
+  if (button) { button.disabled = true; button.textContent = "Clearing…"; }
+  try {
+    let deleted = 0;
+    for (const name of collections) {
+      while (true) {
+        const snap = await db.collection(name).where("companyId", "==", company).limit(400).get();
+        if (snap.empty) break;
+        const batch = db.batch();
+        snap.docs.forEach(doc => batch.delete(doc.ref));
+        await batch.commit();
+        deleted += snap.size;
+        if (snap.size < 400) break;
+      }
+    }
+    clearDashboardSnapshotCache();
+    dashboardSnapshotCache.clear();
+    if (button) button.textContent = "Clear All Business Records";
+    alert(`Completed. ${deleted} business records deleted. Login and user accounts were kept.`);
+    if (typeof updateDashboard === "function") await updateDashboard();
+    if (typeof updateMonthlySales === "function") await updateMonthlySales();
+    if (typeof updateMonthlyCollection === "function") await updateMonthlyCollection();
+    await load();
+  } catch (error) {
+    if (button) button.textContent = "Clear All Business Records";
+    alert("Could not finish clearing records: " + err(error) + "\n\nCheck Firestore rules and try again.");
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
 function err(e) {
   if (e && e.code === "auth/invalid-credential") return "Email or password is incorrect.";
   if (e && e.code === "auth/too-many-requests") return "Too many attempts. Try later.";
@@ -92,7 +132,6 @@ function configureNavigation() {
   });
 }
 function updateDashboard() {
-  if (el("clearBusinessData")) el("clearBusinessData").hidden = !isAdmin();
   if (el("useremail")) el("useremail").textContent = `${user.email || ""} · ${role()}`;
   configureNavigation();
   const allowed = Object.keys(defs).filter(canRead);
@@ -1649,53 +1688,8 @@ async function load() {
   }
 }
 
-
-// Permanently delete this company's business records only. User accounts and app code are preserved.
-if (el("clearBusinessData")) {
-  el("clearBusinessData").onclick = async () => {
-    if (!isAdmin()) return;
-    const first = window.confirm("This will permanently delete ALL Prakruthi business records: customers, leads, follow-ups, site visits, projects, quotations, payments, service, installations, orders, lost records and price-list records. User accounts and app settings will remain. Continue?");
-    if (!first) return;
-    const phrase = window.prompt('Type CLEAR PRAKRUTHI DATA to confirm permanent deletion:');
-    if (phrase !== "CLEAR PRAKRUTHI DATA") {
-      window.alert("Confirmation did not match. No records were deleted.");
-      return;
-    }
-    const button = el("clearBusinessData");
-    button.disabled = true;
-    const oldText = button.textContent;
-    button.textContent = "Clearing records…";
-    const collections = ["customers", "followups", "siteVisits", "projects", "quotations", "payments"];
-    let deleted = 0;
-    try {
-      for (const collectionName of collections) {
-        while (true) {
-          const snap = await db.collection(collectionName)
-            .where("companyId", "==", company).limit(450).get();
-          if (snap.empty) break;
-          const batch = db.batch();
-          snap.docs.forEach(doc => batch.delete(doc.ref));
-          await batch.commit();
-          deleted += snap.size;
-        }
-      }
-      clearDashboardSnapshotCache();
-      rows = [];
-      showMessage("All business records have been cleared.");
-      await updateDashboard();
-      await updateMonthlySales();
-      await updateMonthlyCollection();
-      await load();
-      window.alert(`Completed. ${deleted} business records deleted. User accounts and app structure were preserved.`);
-    } catch (error) {
-      clearDashboardSnapshotCache();
-      window.alert(`Deletion stopped after ${deleted} records. Error: ${err(error)}. Some records may remain; contact the Admin before retrying.`);
-    } finally {
-      button.disabled = false;
-      button.textContent = oldText;
-    }
-  };
-}
+const clearBusinessDataButton = document.getElementById("clearBusinessData");
+if (clearBusinessDataButton) clearBusinessDataButton.addEventListener("click", clearAllBusinessRecords);
 
 auth.onAuthStateChanged(async currentUser => {
   user = currentUser;
@@ -1709,6 +1703,8 @@ auth.onAuthStateChanged(async currentUser => {
     const snap = await db.collection("users").doc(currentUser.uid).get();
     if (!snap.exists) throw new Error("No user profile found. Ask the Admin to create your Firestore users document.");
     profile = snap.data();
+    const adminTools = document.getElementById("adminDataTools");
+    if (adminTools) adminTools.hidden = !isAdmin();
     if (profile.companyId !== company || profile.active !== true || !["admin", "manager", "staff"].includes(role())) {
       throw new Error("Your account is inactive or has no valid Prakruthi role. Contact Admin.");
     }
