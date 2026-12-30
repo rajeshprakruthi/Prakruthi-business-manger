@@ -1651,21 +1651,33 @@ async function load() {
             });
             return seen.size;
           };
-          // Dashboard Follow-up Customers must match the visible Follow-ups list:
-          // exclude Lost records, then count unique customer names (phone fallback).
+          // Use the same quotation matching as the Follow-ups list. A customer
+          // with a real quotation is hidden from the active Follow-ups list,
+          // so it must not be included in either Dashboard follow-up count.
+          const quotationSnapshot = await db.collection("quotations").where("companyId", "==", company).limit(500).get();
+          const quotationRecords = quotationSnapshot.docs
+            .map(doc => doc.data() || {})
+            .filter(q => !q.moduleType || q.moduleType === "quotation");
+          const normPhone = value => String(value || "").replace(/\\D/g, "").slice(-10);
+          const normName = value => String(value || "").trim().toLowerCase().replace(/\\s+/g, " ");
           const visibleFollowupDocs = countDocs.filter(doc => {
             const data = doc.data() || {};
             const status = String(data.status || "").trim().toLowerCase();
             const followupStatus = String(data.followupStatus || "").trim().toLowerCase();
-            // Keep the dashboard count identical to the active Follow-ups list.
-            // Completed / quoted / lost records remain in history but are not active customers.
-            return !["lost", "completed"].includes(status) &&
-              !["lost", "quote", "quoted", "completed"].includes(followupStatus) &&
-              !data.lostAt;
+            if (["lost", "completed"].includes(status) ||
+                ["lost", "quote", "quoted", "completed"].includes(followupStatus) || data.lostAt) return false;
+            const phone = normPhone(data.phone || data.mobile || data.customerPhone || data.phoneNumber);
+            const name = normName(data.customerName || data.name || data.clientName);
+            const hasQuotation = quotationRecords.some(q => {
+              const qPhone = normPhone(q.phone || q.mobile || q.customerPhone || q.phoneNumber);
+              const qName = normName(q.customerName || q.name || q.clientName);
+              return Boolean((phone && qPhone && phone === qPhone) || (name && qName && name === qName));
+            });
+            return !hasQuotation;
           });
           if (el("followupCustomers")) el("followupCustomers").textContent = uniqueCustomerCount(visibleFollowupDocs);
           const todayDocs = visibleFollowupDocs.filter(doc => {
-            const data = doc.data();
+            const data = doc.data() || {};
             const status = String(data.status || "").trim().toLowerCase();
             const due = localDateKey(data.dueDate || data.nextFollowUpDate);
             const clearedToday = localDateKey(data.todayFollowupCompletedDate) === todayKey();
