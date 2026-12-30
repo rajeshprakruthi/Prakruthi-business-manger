@@ -562,7 +562,8 @@ async function render() {
         ...group,
         balance: Math.max(0, group.projectAmount - group.received),
         rowId: `payment-customer-${index}`
-      })).sort((a,b) => a.customerName.localeCompare(b.customerName));
+      })).filter(group => group.balance > 0)
+        .sort((a,b) => a.customerName.localeCompare(b.customerName));
       if (!panel) return;
       panel.innerHTML = '<h3>Customer-wise Payment Summary</h3>' + (customerGroups.length ? customerGroups.map(group =>
         `<div class="record" style="display:block;border-bottom:1px solid #e5e7eb;padding:10px 0"><button type="button" data-customer-payment-toggle="${escapeHtml(group.rowId)}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;border:0;background:transparent;padding:6px 0;text-align:left;cursor:pointer;color:inherit"><span><b>${escapeHtml(group.customerName)}</b><small style="display:block">${group.projects.length} project(s) · Project Amount: ₹${group.projectAmount.toLocaleString("en-IN")} · Paid: ₹${group.received.toLocaleString("en-IN")}</small></span><b>Balance: ₹${group.balance.toLocaleString("en-IN")}</b></button><div data-customer-payment-details="${escapeHtml(group.rowId)}" hidden style="padding:10px;margin-top:6px;border-left:3px solid #d6b85a;background:#f8fafc;border-radius:6px">${group.projects.map(project => {
