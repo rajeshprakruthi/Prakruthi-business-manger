@@ -1809,6 +1809,17 @@ async function load() {
             const data = doc.data() || {};
             return String(data.status || "").trim().toLowerCase() !== "converted" && !data.convertedAt;
           }).length;
+        } else if (collection === "payments") {
+          // Dashboard Payments card counts unique customers, not individual payment transactions.
+          const uniquePaymentCustomers = new Set();
+          countDocs.forEach(doc => {
+            const data = doc.data() || {};
+            const name = String(data.customerName || data.name || data.clientName || "").trim().toLowerCase().replace(/\\s+/g, " ");
+            const phone = String(data.phone || data.mobile || data.customerPhone || data.phoneNumber || "").replace(/\\D/g, "").slice(-10);
+            const key = phone ? `phone:${phone}` : (name ? `name:${name}` : `payment:${doc.id}`);
+            uniquePaymentCustomers.add(key);
+          });
+          el(countId).textContent = uniquePaymentCustomers.size;
         } else if (collection === "leads") {
           el(countId).textContent = "0";
         } else if (collection === "projects") {
