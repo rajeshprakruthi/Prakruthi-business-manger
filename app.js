@@ -439,8 +439,13 @@ function render() {
           const recordStatus = String(record.status || "").trim().toLowerCase();
           // Quote and Lost are terminal exits from Follow-up Customers; completed follow-ups
           // also leave the active list. The source documents remain stored for history.
-          return !["lost", "quote", "quoted", "completed"].includes(followupStatus) &&
-            !["lost", "completed"].includes(recordStatus) && !record.lostAt;
+          const isTodayDue = localDateKey(record.dueDate || record.nextFollowUpDate) === todayKey();
+          const isTerminal = ["lost", "completed"].includes(recordStatus) || ["lost", "completed"].includes(followupStatus) || !!record.lostAt;
+          // A quotation can still have a follow-up date. Show it in Today's
+          // Follow-ups when due today, but keep quoted customers out of the
+          // regular active Follow-up Customers register.
+          const isQuoted = ["quote", "quoted"].includes(followupStatus);
+          return !isTerminal && (!isQuoted || (recentFollowupsOnly && isTodayDue));
         })
         .sort((a, b) => String(a.dueDate || a.nextFollowUpDate || "").localeCompare(String(b.dueDate || b.nextFollowUpDate || "")))
     : rows;
@@ -1660,12 +1665,17 @@ async function load() {
             .filter(q => !q.moduleType || q.moduleType === "quotation");
           const normPhone = value => String(value || "").replace(/\\D/g, "").slice(-10);
           const normName = value => String(value || "").trim().toLowerCase().replace(/\\s+/g, " ");
-          const visibleFollowupDocs = countDocs.filter(doc => {
+          const activeFollowupDocs = countDocs.filter(doc => {
             const data = doc.data() || {};
             const status = String(data.status || "").trim().toLowerCase();
             const followupStatus = String(data.followupStatus || "").trim().toLowerCase();
-            if (["lost", "completed"].includes(status) ||
-                ["lost", "quote", "quoted", "completed"].includes(followupStatus) || data.lostAt) return false;
+            return !["lost", "completed"].includes(status) &&
+              !["lost", "completed"].includes(followupStatus) && !data.lostAt;
+          });
+          const visibleFollowupDocs = activeFollowupDocs.filter(doc => {
+            const data = doc.data() || {};
+            const followupStatus = String(data.followupStatus || "").trim().toLowerCase();
+            if (["quote", "quoted"].includes(followupStatus)) return false;
             const phone = normPhone(data.phone || data.mobile || data.customerPhone || data.phoneNumber);
             const name = normName(data.customerName || data.name || data.clientName);
             const hasQuotation = quotationRecords.some(q => {
@@ -1676,7 +1686,9 @@ async function load() {
             return !hasQuotation;
           });
           if (el("followupCustomers")) el("followupCustomers").textContent = uniqueCustomerCount(visibleFollowupDocs);
-          const todayDocs = visibleFollowupDocs.filter(doc => {
+          // Today's Follow-ups includes any active follow-up with today's due date,
+          // even when it originated from a quotation or another module/card.
+          const todayDocs = activeFollowupDocs.filter(doc => {
             const data = doc.data() || {};
             const status = String(data.status || "").trim().toLowerCase();
             const due = localDateKey(data.dueDate || data.nextFollowUpDate);
