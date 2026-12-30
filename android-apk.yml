@@ -6,11 +6,14 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout latest main commit
         uses: actions/checkout@v4
 
       - name: Setup Node
@@ -24,11 +27,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Prepare web app and Android assets
+      - name: Prepare latest Prakruthi web app
         run: |
+          set -e
           mkdir -p www assets
-          cp index.html app.js styles.css www/
-          cp manifest.webmanifest manifest.json sw.js www/
+          cp index.html app.js styles.css sw.js www/
+          cp manifest.webmanifest manifest.json www/
           cp launchericon-192x192.png launchericon-512x512.png www/
           cp icon-only.png assets/icon-only.png
           cp splash.png assets/splash.png
@@ -37,40 +41,51 @@ jobs:
           npm install --save-dev @capacitor/cli @capacitor/assets
           npx cap init Prakruthi com.prakruthi.businessmanager --web-dir www
           npx cap add android
-          # Request Android runtime location permissions for GPS in the installed APK.
-          python3 - <<'PY'
-          from pathlib import Path
-          manifest = Path("android/app/src/main/AndroidManifest.xml")
-          xml = manifest.read_text()
-          permissions = [
-              '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />',
-              '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
-          ]
-          marker = "    <application"
-          if marker not in xml:
-              raise SystemExit("AndroidManifest.xml application tag not found")
-          for permission in permissions:
-              if permission not in xml:
-                  xml = xml.replace(marker, permission + "\n" + marker, 1)
-          manifest.write_text(xml)
-          print("Added Android coarse and fine location permissions")
-          PY
           npx capacitor-assets generate --android
           npx cap sync android
+          # Apply permissions AFTER Capacitor sync so they remain in the final native project.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          xml = manifest.read_text()
+          required = [
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION",
+          ]
+          app_tag = re.search(r"<application\\b", xml)
+          if not app_tag:
+              raise SystemExit("ERROR: AndroidManifest.xml has no <application> tag")
+          insertion = "".join(
+              f'    <uses-permission android:name="{permission}" />\\n'
+              for permission in required
+              if permission not in xml
+          )
+          if insertion:
+              xml = xml[:app_tag.start()] + insertion + xml[app_tag.start():]
+              manifest.write_text(xml)
+          for permission in required:
+              if permission not in manifest.read_text():
+                  raise SystemExit(f"ERROR: Missing {permission} in final manifest")
+          print("VERIFIED: coarse and fine location permissions are in final AndroidManifest.xml")
+          PY
 
-      - name: Build APK
+      - name: Build APK from current commit
         run: |
           cd android
           chmod +x gradlew
-          for attempt in 1 2 3; do
-            ./gradlew --no-daemon assembleDebug && exit 0
-            echo "Retrying build..."
-            sleep 60
-          done
-          exit 1
+          ./gradlew --no-daemon assembleDebug
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          echo "Verifying location permissions inside built APK..."
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/aapt" dump permissions "$APK" | tee /tmp/apk-permissions.txt
+          grep -q "android.permission.ACCESS_FINE_LOCATION" /tmp/apk-permissions.txt
+          grep -q "android.permission.ACCESS_COARSE_LOCATION" /tmp/apk-permissions.txt
+          echo "VERIFIED: built APK requests both Android location permissions."
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Prakruthi-Android-APK
+          name: Prakruthi-Android-APK-${{ github.run_number }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
