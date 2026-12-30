@@ -7,6 +7,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -21,40 +24,98 @@ jobs:
           node-version: 20
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
 
       - name: Prepare app
         run: |
+          set -e
           mkdir -p www
           cp index.html app.js styles.css www/
-          if [ -f manifest.webmanifest ]; then cp manifest.webmanifest www/; fi
-          if [ -f manifest.json ]; then cp manifest.json www/; fi
+
+          if [ -f manifest.webmanifest ]; then
+            cp manifest.webmanifest www/
+          fi
+
+          if [ -f manifest.json ]; then
+            cp manifest.json www/
+          fi
+
           npm init -y
           npm install @capacitor/core @capacitor/android
           npm install --save-dev @capacitor/cli
+
           npx cap init Prakruthi com.prakruthi.businessmanager --web-dir www
 
-      - name: Add Android
+      - name: Add Android and Location Permissions
         run: |
+          set -e
           npx cap add android
           npx cap sync android
 
-      - name: Build APK
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          manifest = Path(
+              "android/app/src/main/AndroidManifest.xml"
+          )
+
+          xml = manifest.read_text()
+
+          permissions = [
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.ACCESS_FINE_LOCATION"
+          ]
+
+          match = re.search(r"<application\b", xml)
+
+          if not match:
+              raise SystemExit("Application tag not found")
+
+          for permission in permissions:
+              if permission not in xml:
+                  line = (
+                      f'    <uses-permission '
+                      f'android:name="{permission}" />\n'
+                  )
+                  xml = xml[:match.start()] + line + xml[match.start():]
+                  match = re.search(r"<application\b", xml)
+
+          manifest.write_text(xml)
+
+          for permission in permissions:
+              assert permission in xml, permission
+
+          print("SUCCESS: Android GPS permissions added")
+          PY
+
+      - name: Build APK and Verify GPS Permissions
         run: |
+          set -e
           cd android
+
           chmod +x gradlew
-          for attempt in 1 2 3; do
-            ./gradlew --no-daemon assembleDebug && exit 0
-            echo "Retrying build..."
-            sleep 60
-          done
-          exit 1
-        
+          ./gradlew --no-daemon assembleDebug
+
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+
+          AAPT=$(find "$ANDROID_HOME/build-tools" \
+            -type f -name aapt | sort -V | tail -n 1)
+
+          "$AAPT" dump permissions "$APK" | tee /tmp/permissions.txt
+
+          grep -q "android.permission.ACCESS_FINE_LOCATION" /tmp/permissions.txt
+          grep -q "android.permission.ACCESS_COARSE_LOCATION" /tmp/permissions.txt
+
+          echo "SUCCESS: Both GPS permissions verified inside APK"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Prakruthi-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
