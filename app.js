@@ -1064,6 +1064,7 @@ function render() {
           enquiryDate: record.enquiryDate || record.addedDate || record.createdDate || "",
           dueDate: record.dueDate || record.nextFollowUpDate || "",
           nextFollowUpDate: record.nextFollowUpDate || record.dueDate || "",
+          followupDate: record.dueDate || record.nextFollowUpDate || "",
           reminder: record.reminder || "",
           followupStatus: record.followupStatus || record.status || "",
           followupRemarks: record.followupRemarks || notes,
@@ -1089,6 +1090,11 @@ function render() {
           quotationAmount: totalAmount, value: totalAmount,
           quotationDate: record.date || record.quotationDate || "",
           quotationStatus: record.status || record.quotationStatus || "",
+          enquiryDate: record.enquiryDate || record.addedDate || record.createdDate || "",
+          dueDate: record.dueDate || record.nextFollowUpDate || "",
+          nextFollowUpDate: record.nextFollowUpDate || record.dueDate || "",
+          followupDate: record.dueDate || record.nextFollowUpDate || "",
+          reminder: record.reminder || "",
           startDate: todayKey(),
           status: "Planning",
           notes,
@@ -1522,6 +1528,11 @@ async function load() {
       return type === moduleType(loadingTab);
     });
     if (loadingTab === "leads") rows = [];
+    // Converted quotations are retained in Firestore for history and source links,
+    // but are removed from the active Total Quotations register.
+    if (loadingTab === "quotations") {
+      rows = rows.filter(record => String(record.status || "").trim().toLowerCase() !== "converted" && !record.convertedAt);
+    }
     if (loadingTab === "followups") {
       // Determine Quote / NoQuote from the actual Total Quotations register.
       const quotationSnapshot = await db.collection("quotations").where("companyId", "==", company).limit(500).get();
@@ -1696,6 +1707,11 @@ async function load() {
             return due === todayKey() && status !== "completed" && !clearedToday;
           });
           el(countId).textContent = uniqueCustomerCount(todayDocs);
+        } else if (collection === "quotations") {
+          el(countId).textContent = countDocs.filter(doc => {
+            const data = doc.data() || {};
+            return String(data.status || "").trim().toLowerCase() !== "converted" && !data.convertedAt;
+          }).length;
         } else if (collection === "leads") {
           el(countId).textContent = "0";
         } else if (collection === "projects") {
