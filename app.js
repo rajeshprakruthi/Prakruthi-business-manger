@@ -187,7 +187,7 @@ function form(record) {
     const fallbackValue = key === "name" ? (r.name || r.customerName) : (key === "address" ? (r.address || r.siteAddress) : r[key]);
     const value = fallbackValue == null ? "" : fallbackValue;
     let control;
-    if (type === "location") control = `<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="f_${key}" type="text" value="${escapeHtml(value)}" placeholder="GPS coordinates or Google Maps link" style="flex:1;min-width:180px"><button type="button" id="getLocation" class="secondary">Use current location</button></div><small>Allow location access when your browser asks.</small>`;
+    if (type === "location") control = `<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="f_${key}" type="text" value="${escapeHtml(value)}" placeholder="GPS coordinates or Google Maps link" style="flex:1;min-width:180px"><button type="button" id="getLocation" class="secondary" style="min-height:42px;touch-action:manipulation">Use current location</button></div><small id="locationMsg" role="status" aria-live="polite">On your phone, allow Location permission for this site and keep GPS turned on.</small>`;
     else if (type === "photo") control = `<div style="display:flex;gap:8px;flex-wrap:wrap"><input id="f_${key}" type="file" accept="image/*"><button type="button" id="camera_${key}" class="secondary">Open Camera</button><input id="cameraInput_${key}" type="file" accept="image/*" capture="environment" hidden></div><small>Choose File or Open Camera. Only one photo will be saved.</small>${value ? `<div><img src="${value}" alt="Site photo" style="max-width:150px;max-height:110px;margin-top:8px;border-radius:8px"></div>` : ""}`;
     else if (type === "textarea") control = `<textarea id="f_${key}" ${required ? "required" : ""}>${escapeHtml(value)}</textarea>`;
     else if (type === "select") control = `<select id="f_${key}" ${required ? "required" : ""}><option value="">Choose…</option>${options.map(option => `<option value="${escapeHtml(option)}" ${value === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`;
@@ -244,20 +244,58 @@ function form(record) {
   const locationButton = el("getLocation");
   if (locationButton) locationButton.onclick = () => {
     const target = el("f_location");
-    if (!navigator.geolocation) { alert("Location is not supported by this browser."); return; }
+    const message = el("locationMsg");
+    if (!target) return;
+    const setMessage = text => { if (message) message.textContent = text; };
+    if (!window.isSecureContext) {
+      setMessage("Location requires a secure HTTPS page. Open the app using its https:// GitHub Pages address.");
+      alert("Location requires HTTPS. Please open the app using its https:// GitHub Pages address.");
+      return;
+    }
+    if (!navigator.geolocation) {
+      setMessage("This browser does not provide GPS location. Try Chrome and allow Location permission.");
+      alert("Location is not supported by this browser. Please try Chrome.");
+      return;
+    }
     locationButton.disabled = true;
     locationButton.textContent = "Getting location…";
-    navigator.geolocation.getCurrentPosition(position => {
-      const lat = position.coords.latitude;
-      const lng = position.coords.longitude;
-      target.value = `https://www.google.com/maps?q=${lat},${lng}`;
+    setMessage("Waiting for your phone's GPS. Keep Location turned on and allow this site to access it.");
+    const finish = () => {
       locationButton.disabled = false;
       locationButton.textContent = "Use current location";
-    }, error => {
-      alert(error.message || "Could not get location. Please allow location access.");
-      locationButton.disabled = false;
-      locationButton.textContent = "Use current location";
-    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+    };
+    const success = position => {
+      const lat = Number(position.coords.latitude);
+      const lng = Number(position.coords.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        finish();
+        setMessage("The phone returned an invalid location. Please try again.");
+        return;
+      }
+      target.value = `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+      target.dispatchEvent(new Event("input", { bubbles: true }));
+      target.dispatchEvent(new Event("change", { bubbles: true }));
+      finish();
+      setMessage(`Location added: ${lat.toFixed(6)}, ${lng.toFixed(6)}. Save the form to keep it.`);
+    };
+    const fail = error => {
+      finish();
+      let detail = "Could not get your location.";
+      if (error && error.code === 1) detail = "Location permission is blocked. In Android Settings > Apps > Chrome > Permissions, allow Location; also allow Location for this website in Chrome site settings.";
+      else if (error && error.code === 2) detail = "Phone location is unavailable. Turn on Android Location/GPS, move near a window or outdoors, then try again.";
+      else if (error && error.code === 3) detail = "GPS timed out. Turn on Location and try again outdoors, or wait a little longer.";
+      setMessage(detail);
+      alert(detail);
+    };
+    // First request a quick network-assisted fix; if unavailable, retry with high accuracy.
+    navigator.geolocation.getCurrentPosition(success, error => {
+      if (error && (error.code === 2 || error.code === 3)) {
+        setMessage("Trying high-accuracy GPS…");
+        navigator.geolocation.getCurrentPosition(success, fail, { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
+      } else {
+        fail(error);
+      }
+    }, { enableHighAccuracy: false, timeout: 20000, maximumAge: 0 });
   };
   if (el("formmsg")) el("formmsg").textContent = "";
 }
