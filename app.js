@@ -2076,13 +2076,48 @@ function closeDashboardHistories() {
   if (monthlySalesDetails) monthlySalesDetails.hidden = true;
   if (monthlyCollectionDetails) monthlyCollectionDetails.hidden = true;
 }
+function openDashboardHistory(panel, renderFn) {
+  closeDashboardHistories();
+  if (!panel) return;
+  panel.hidden = false;
+  // On phones the history panels are below the complete dashboard grid.
+  // Bring the opened panel into view so the tap has an immediate visible result.
+  requestAnimationFrame(() => {
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  renderFn();
+}
 if (monthlySalesCard) {
-  monthlySalesCard.onclick = event => { event.stopPropagation(); closeDashboardHistories(); renderMonthlySalesProjects(); };
-  monthlySalesCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); closeDashboardHistories(); renderMonthlySalesProjects(); } };
+  monthlySalesCard.style.cursor = "pointer";
+  monthlySalesCard.style.touchAction = "manipulation";
+  monthlySalesCard.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    openDashboardHistory(monthlySalesDetails, renderMonthlySalesProjects);
+  });
+  monthlySalesCard.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      openDashboardHistory(monthlySalesDetails, renderMonthlySalesProjects);
+    }
+  });
 }
 if (monthlyCollectionCard) {
-  monthlyCollectionCard.onclick = event => { event.stopPropagation(); closeDashboardHistories(); renderMonthlyCollectionHistory(); };
-  monthlyCollectionCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); closeDashboardHistories(); renderMonthlyCollectionHistory(); } };
+  monthlyCollectionCard.style.cursor = "pointer";
+  monthlyCollectionCard.style.touchAction = "manipulation";
+  monthlyCollectionCard.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    openDashboardHistory(monthlyCollectionDetails, renderMonthlyCollectionHistory);
+  });
+  monthlyCollectionCard.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      openDashboardHistory(monthlyCollectionDetails, renderMonthlyCollectionHistory);
+    }
+  });
 }
 if (el("closeMonthlySales")) el("closeMonthlySales").onclick = () => { if (monthlySalesDetails) monthlySalesDetails.hidden = true; };
 if (el("closeMonthlyCollection")) el("closeMonthlyCollection").onclick = () => { if (monthlyCollectionDetails) monthlyCollectionDetails.hidden = true; };
