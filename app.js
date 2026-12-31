@@ -1703,20 +1703,47 @@ async function renderMonthlyCollectionHistory() {
   list.textContent = "Loading payments…";
   try {
     const snapshot = await getDashboardSnapshot("payments");
-    const payments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    const payments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+      .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
     const grouped = {};
     payments.forEach(payment => {
       const monthKey = String(payment.date || "").slice(0, 7) || "Unknown";
-      if (!grouped[monthKey]) grouped[monthKey] = [];
-      grouped[monthKey].push(payment);
+      if (!grouped[monthKey]) grouped[monthKey] = new Map();
+      // Combine all payments for the same customer within a month.
+      // Prefer phone as the stable identity; fall back to a normalized name.
+      const phoneKey = String(payment.phone || payment.customerPhone || "").replace(/\\D/g, "").slice(-10);
+      const name = String(payment.customerName || "Customer").trim().replace(/\\s+/g, " ");
+      const customerKey = phoneKey ? `phone:${phoneKey}` : `name:${name.toLowerCase()}`;
+      const current = grouped[monthKey].get(customerKey) || { name, amount: 0, payments: [] };
+      current.amount += Number(payment.amount || 0);
+      if (!current.name && name) current.name = name;
+      current.payments.push(payment);
+      grouped[monthKey].set(customerKey, current);
     });
     const keys = Object.keys(grouped).sort((a, b) => b.localeCompare(a));
     if (!keys.length) { list.innerHTML = "<p>No customer payments recorded yet.</p>"; return; }
     list.innerHTML = keys.map(key => {
-      const items = grouped[key];
-      const total = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const customers = Array.from(grouped[key].values()).sort((a, b) => a.name.localeCompare(b.name));
+      const total = customers.reduce((sum, item) => sum + item.amount, 0);
       const label = key === "Unknown" ? key : new Date(Number(key.slice(0,4)), Number(key.slice(5,7))-1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
-      return `<section class="monthly-sales-month" style="margin:14px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px"><h3>${escapeHtml(label)} <span style="float:right">₹${total.toLocaleString("en-IN")}</span></h3>${items.map(item => `<div class="record"><div class="record-info"><b>${escapeHtml(item.customerName || "Customer")}</b><small>${escapeHtml(item.projectName || "")} · ${escapeHtml(item.date || "")} · ${escapeHtml(item.method || "")}</small></div><div class="record-actions"><b>₹${Number(item.amount || 0).toLocaleString("en-IN")}</b></div></div>`).join("")}</section>`;
+      return `<section class="monthly-sales-month" style="margin:14px 0;padding:14px;border:1px solid #e2e8f0;border-radius:12px;background:#fff">
+        <h3 style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;font-size:clamp(16px,4vw,20px)">
+          <span>${escapeHtml(label)}</span><span style="white-space:nowrap">₹${total.toLocaleString("en-IN")}</span>
+        </h3>
+        ${customers.map((item, index) => `<details class="monthly-customer-payment" style="border-top:1px solid #edf0f4;padding:0">
+          <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 2px;cursor:pointer;list-style:none;touch-action:manipulation">
+            <b style="min-width:0;flex:1;overflow-wrap:anywhere">${escapeHtml(item.name)}</b>
+            <span style="display:flex;align-items:center;gap:8px;white-space:nowrap"><b>₹${item.amount.toLocaleString("en-IN")}</b><span aria-hidden="true">⌄</span></span>
+          </summary>
+          <div style="padding:2px 4px 12px 10px">
+            ${item.payments.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(payment => `<div style="padding:10px;margin:6px 0;border-radius:9px;background:#f7f9fc;border:1px solid #e8edf3">
+              <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b>₹${Number(payment.amount||0).toLocaleString("en-IN")}</b><span style="font-size:13px;color:#64748b">${escapeHtml(payment.date||"")}</span></div>
+              <div style="margin-top:5px;font-size:13px;color:#475569">${escapeHtml(payment.method||"Payment method not specified")}${payment.projectName ? " · "+escapeHtml(payment.projectName) : ""}</div>
+              ${payment.reference ? `<div style="margin-top:3px;font-size:12px;color:#64748b">Ref: ${escapeHtml(payment.reference)}</div>` : ""}
+            </div>`).join("")}
+          </div>
+        </details>`).join("")}
+      </section>`;
     }).join("");
   } catch (error) { list.textContent = err(error); }
 }
@@ -2076,48 +2103,13 @@ function closeDashboardHistories() {
   if (monthlySalesDetails) monthlySalesDetails.hidden = true;
   if (monthlyCollectionDetails) monthlyCollectionDetails.hidden = true;
 }
-function openDashboardHistory(panel, renderFn) {
-  closeDashboardHistories();
-  if (!panel) return;
-  panel.hidden = false;
-  // On phones the history panels are below the complete dashboard grid.
-  // Bring the opened panel into view so the tap has an immediate visible result.
-  requestAnimationFrame(() => {
-    panel.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
-  renderFn();
-}
 if (monthlySalesCard) {
-  monthlySalesCard.style.cursor = "pointer";
-  monthlySalesCard.style.touchAction = "manipulation";
-  monthlySalesCard.addEventListener("click", event => {
-    event.preventDefault();
-    event.stopPropagation();
-    openDashboardHistory(monthlySalesDetails, renderMonthlySalesProjects);
-  });
-  monthlySalesCard.addEventListener("keydown", event => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      event.stopPropagation();
-      openDashboardHistory(monthlySalesDetails, renderMonthlySalesProjects);
-    }
-  });
+  monthlySalesCard.onclick = event => { event.stopPropagation(); closeDashboardHistories(); renderMonthlySalesProjects(); };
+  monthlySalesCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); closeDashboardHistories(); renderMonthlySalesProjects(); } };
 }
 if (monthlyCollectionCard) {
-  monthlyCollectionCard.style.cursor = "pointer";
-  monthlyCollectionCard.style.touchAction = "manipulation";
-  monthlyCollectionCard.addEventListener("click", event => {
-    event.preventDefault();
-    event.stopPropagation();
-    openDashboardHistory(monthlyCollectionDetails, renderMonthlyCollectionHistory);
-  });
-  monthlyCollectionCard.addEventListener("keydown", event => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      event.stopPropagation();
-      openDashboardHistory(monthlyCollectionDetails, renderMonthlyCollectionHistory);
-    }
-  });
+  monthlyCollectionCard.onclick = event => { event.stopPropagation(); closeDashboardHistories(); renderMonthlyCollectionHistory(); };
+  monthlyCollectionCard.onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); closeDashboardHistories(); renderMonthlyCollectionHistory(); } };
 }
 if (el("closeMonthlySales")) el("closeMonthlySales").onclick = () => { if (monthlySalesDetails) monthlySalesDetails.hidden = true; };
 if (el("closeMonthlyCollection")) el("closeMonthlyCollection").onclick = () => { if (monthlyCollectionDetails) monthlyCollectionDetails.hidden = true; };
