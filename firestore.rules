@@ -1,12 +1,37 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
-  function admin(){ return request.auth != null && request.auth.uid == "qZUESmQWLgbd59F4FWot2jVpVFG2"; }
-  match /users/{uid} { allow read, write: if admin() && uid == request.auth.uid; }
+  function signedIn(){ return request.auth != null; }
+  function owner(){ return signedIn() && request.auth.uid == "qZUESmQWLgbd59F4FWot2jVpVFG2"; }
+  function userDoc(){ return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+  function admin(){ return owner() || (signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && userDoc().companyId == 'prakruthi' && userDoc().active == true && userDoc().role == 'admin'); }
+  function serviceStaff(){ return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && userDoc().companyId == 'prakruthi' && userDoc().active == true && userDoc().role == 'staff' && userDoc().department == 'Service'; }
+  function serviceRecord(){ return resource.data.companyId == 'prakruthi' && resource.data.moduleType in ['service','installation','projects']; }
+  function serviceFollowup(){ return resource.data.companyId == 'prakruthi' && resource.data.sourceModuleType in ['service','installation','completedService','installations']; }
+  match /users/{uid} {
+   allow read: if admin() || (signedIn() && request.auth.uid == uid);
+   allow create: if admin() && request.resource.data.companyId == 'prakruthi';
+   allow update: if admin() && resource.data.companyId == 'prakruthi' && request.resource.data.companyId == 'prakruthi';
+   allow delete: if admin() && uid != "qZUESmQWLgbd59F4FWot2jVpVFG2";
+  }
+  match /customers/{id} {
+   allow read: if admin() || (serviceStaff() && serviceRecord() && resource.data.moduleType in ['service','installation']);
+   allow create: if admin() || (serviceStaff() && request.resource.data.companyId == 'prakruthi' && request.resource.data.moduleType in ['service','installation']);
+   allow update: if admin() || (serviceStaff() && serviceRecord() && resource.data.moduleType in ['service','installation'] && request.resource.data.companyId == 'prakruthi' && request.resource.data.moduleType in ['service','installation']);
+   allow delete: if admin();
+  }
+  match /projects/{id} {
+   allow read: if admin() || (serviceStaff() && resource.data.companyId == 'prakruthi' && resource.data.moduleType == 'projects');
+   allow create, update: if admin();
+   allow delete: if admin();
+  }
+  match /followups/{id} {
+   allow read: if admin() || (serviceStaff() && serviceFollowup());
+   allow create, update: if admin() || (serviceStaff() && request.resource.data.companyId == 'prakruthi' && request.resource.data.sourceModuleType in ['service','installation','completedService','installations']);
+   allow delete: if admin();
+  }
   match /{c}/{id} {
-   allow read: if admin() && c in ['customers','followups','projects','quotations','payments','siteVisits'] && resource.data.companyId == 'prakruthi';
-   allow create, update: if admin() && c in ['customers','followups','projects','quotations','payments','siteVisits'] && request.resource.data.companyId == 'prakruthi';
-   allow delete: if admin() && c in ['customers','followups','projects','quotations','payments','siteVisits'] && resource.data.companyId == 'prakruthi';
+   allow read, write: if admin() && c in ['quotations','payments','siteVisits'];
   }
  }
 }

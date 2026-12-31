@@ -20,7 +20,7 @@ const defs = {
   siteVisits: { title: "Site Visit", hint: "Plan and record customer site visits", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone number", "tel"], ["visitDate", "Visit date", "date", 1], ["visitTime", "Visit time", "time"], ["siteAddress", "Site address", "textarea", 1], ["location", "Site location (GPS / Google Maps link)", "location"], ["purpose", "Visit purpose", "select", 1, ["New Enquiry", "Measurement", "Demo", "Quotation Discussion", "Installation Inspection", "Service Inspection", "Other"]], ["status", "Visit status", "select", 1, ["Planned", "Completed", "Rescheduled", "Cancelled"]], ["remarks", "Remarks", "textarea"], ["sitePhotoData", "Site photo (one photo)", "photo"]] },
   customers: { title: "Customers", hint: "Customer contact records", fields: [["name", "Customer name", "text", 1], ["phone", "Phone", "tel", 1], ["email", "Email", "email"], ["service", "Interested service", "multiselect", 1, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["enquiryDate", "Enquiry date", "date"], ["address", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date"], ["sitePhotoData", "Site photo (one photo)", "photo"], ["quotationType", "Quotation category", "text"], ["quotationNo", "Quotation number", "text"], ["quotationAmount", "Quotation amount (INR)", "number"], ["quotationDate", "Quotation date", "date"], ["quotationStatus", "Quotation status", "text"], ["followupStatus", "Follow-up status", "text"], ["followupRemarks", "Follow-up remarks", "textarea"], ["notes", "Notes", "textarea"]] },
   followups: { title: "Follow-ups", hint: "Next actions and reminders", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["enquiryDate", "Enquiry date", "date"], ["service", "Interested service", "multiselect", 0, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date", 1], ["sitePhotoData", "Site photo (one photo)", "photo"], ["reminder", "Reminder", "datetime-local"], ["status", "Status", "select", 1, ["Pending", "In Progress", "Completed"]], ["notes", "Remarks", "textarea"]] },
-  projects: { title: "Projects", hint: "Track project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["enquiryDate", "Enquiry date", "date"], ["service", "Interested service", "multiselect", 0, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date"], ["sitePhotoData", "Site photo (one photo)", "photo"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
+  projects: { title: "Active Projects", hint: "Track active project work", fields: [["name", "Project name", "text", 1], ["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["enquiryDate", "Enquiry date", "date"], ["service", "Interested service", "multiselect", 0, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date"], ["sitePhotoData", "Site photo (one photo)", "photo"], ["startDate", "Start date", "date"], ["status", "Status", "select", 1, ["Enquiry", "Planning", "In progress", "Completed", "On hold"]], ["value", "Project value (INR)", "number"]] },
   quotations: { title: "Quotations", hint: "Quotation register", fields: [["quotationNo", "Quotation number", "text", 1], ["customerName", "Customer name", "text", 1], ["phone", "Phone", "tel"], ["enquiryDate", "Enquiry date", "date"], ["service", "Interested service", "multiselect", 0, ["Home Theater", "Automation", "CCTV", "Electrical", "All"]], ["siteAddress", "Site address", "textarea"], ["location", "Customer location (GPS / Google Maps link)", "location"], ["dueDate", "Next follow-up date", "date"], ["sitePhotoData", "Site photo (one photo)", "photo"], ["date", "Date", "date", 1], ["amount", "Amount (INR)", "number", 1], ["status", "Status", "select", 1, ["Draft", "Sent", "Approved", "Rejected"]], ["quotationPdfLink", "Google Drive PDF link", "url"], ["notes", "Quotation details / Notes", "textarea"]] },
   service: { title: "Service", hint: "Customer service requests and follow-ups", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone number", "tel", 1], ["serviceAddress", "Address", "textarea", 1], ["segment", "Segment", "select", 1, ["CCTV", "Automation", "Electrical", "Home Theater"]], ["remarks", "Remark", "textarea"], ["dueDate", "Next follow-up date", "date"], ["location", "Location (Google Maps link)", "location"], ["status", "Status", "select", 0, ["Pending", "In Progress", "Completed"]]] },
   installations: { title: "New Installation", hint: "New installation work and follow-ups", fields: [["customerName", "Customer name", "text", 1], ["phone", "Phone number", "tel", 1], ["address", "Address", "textarea", 1], ["segment", "Segment", "select", 1, ["CCTV", "Automation", "Electrical", "Home Theater"]], ["remarks", "Remark", "textarea"], ["dueDate", "Next follow-up date", "date"], ["location", "Location (Google Maps link)", "location"], ["status", "Status", "select", 0, ["Pending", "In Progress", "Completed"]]] },
@@ -105,8 +105,14 @@ function role() {
 }
 function isAdmin() { return role() === "admin"; }
 function isManager() { return isAdmin() || role() === "manager"; }
-function canRead(c) { if (c === "siteVisits") return isManager() || role() === "staff"; return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads", "lost", "quotations", "service", "installations", "orders", "priceList", "completedService", "completedProjects"].includes(c)); }
+function isServiceStaff() { return role() === "staff" && String((profile && profile.department) || "").toLowerCase() === "service"; }
+function canRead(c) {
+  if (isServiceStaff()) return ["projects", "service", "completedService", "installations", "followups"].includes(c);
+  if (c === "siteVisits") return isManager() || role() === "staff";
+  return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads", "lost", "quotations", "service", "installations", "orders", "priceList", "completedService", "completedProjects"].includes(c));
+}
 function canCreate(c) {
+  if (isServiceStaff()) return ["service", "installations"].includes(c);
   if (c === "siteVisits") return isManager() || role() === "staff";
   if (c === "completedProjects") c = "projects";
   if (c === "completedService") c = "service";
@@ -137,6 +143,14 @@ function configureNavigation() {
 function updateDashboard() {
   if (el("useremail")) el("useremail").textContent = `${user.email || ""} · ${role()}`;
   configureNavigation();
+  if (staffTabButton) staffTabButton.hidden = !isAdmin();
+  const staffDashboardButton = el("staffManagementDashboardBtn");
+  if (staffDashboardButton) staffDashboardButton.hidden = !isAdmin();
+  document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
+    const key = card.dataset.openTab;
+    card.hidden = isServiceStaff() && !["projects", "service", "completedService", "installations", "followups"].includes(key);
+  });
+  document.querySelectorAll(".stat-card:not([data-open-tab])").forEach(card => { if (isServiceStaff()) card.hidden = true; });
   const allowed = Object.keys(defs).filter(canRead);
   if (!allowed.includes(tab)) tab = allowed[0] || "customers";
   document.querySelectorAll("nav button[data-tab]").forEach(button => button.classList.toggle("active", button.dataset.tab === tab));
@@ -476,6 +490,13 @@ async function render() {
   const displayRows = tab === "followups"
     ? rows
         .filter(record => {
+          if (isServiceStaff()) {
+            const sourceType = String(record.sourceModuleType || record.moduleType || "").toLowerCase();
+            if (localDateKey(record.dueDate || record.nextFollowUpDate) !== todayKey()) return false;
+            const allowedServiceFollowup = ["service", "completedservice", "installation", "installations", "new installation"].includes(sourceType) ||
+              /service|installation/i.test(String(record.service || record.interestedService || record.notes || ""));
+            if (!allowedServiceFollowup) return false;
+          }
           const followupStatus = String(record.followupStatus || "").trim().toLowerCase();
           const recordStatus = String(record.status || "").trim().toLowerCase();
           // Quote and Lost are terminal exits from Follow-up Customers; completed follow-ups
@@ -1643,7 +1664,6 @@ async function renderMonthlySalesProjects() {
       const monthLabel = new Date(year, month - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
       const projectRows = monthProjects.map(({ project, date }) => {
         const edit = canUpdate("projects") ? `<button type="button" data-monthly-edit="${escapeHtml(project.id)}">Edit</button>` : "";
-        const deleteButton = isAdmin() ? ` <button type="button" data-monthly-sales-delete="${escapeHtml(project.id)}" style="margin-left:6px;padding:7px 11px;border:0;border-radius:7px;background:#b42318;color:#fff;font-weight:600">Delete</button>` : "";
         const form = canUpdate("projects") ? `<form data-monthly-edit-form="${escapeHtml(project.id)}" hidden style="margin:10px 0;padding:12px;border:1px solid #dbe2ea;border-radius:8px;display:none;max-width:460px">
           <label style="display:block;margin:7px 0">Customer Name<input name="customerName" required value="${escapeHtml(project.customerName || "")}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
           <label style="display:block;margin:7px 0">Project Name<input name="name" required value="${escapeHtml(project.name || project.projectName || "")}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
@@ -1652,7 +1672,7 @@ async function renderMonthlySalesProjects() {
           <label style="display:block;margin:7px 0">Completion Date<input name="completedDate" type="date" value="${escapeHtml(date)}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
           <button type="submit">Save Changes</button> <button type="button" data-monthly-cancel="${escapeHtml(project.id)}">Cancel</button><small data-monthly-msg style="display:block;margin-top:6px"></small>
         </form>` : "";
-        return `<div class="record" style="margin:10px 0;padding:10px 0;border-bottom:1px solid #e5e7eb"><div class="record-info"><b>${escapeHtml(project.customerName || "Unknown customer")}</b><small>${escapeHtml(project.name || project.projectName || "Project")} · ₹${Number(project.value || project.amount || 0).toLocaleString("en-IN")} · Completed: ${escapeHtml(date)}</small></div><div class="record-actions">${edit}${deleteButton}</div>${form}</div>`;
+        return `<div class="record" style="margin:10px 0;padding:10px 0;border-bottom:1px solid #e5e7eb"><div class="record-info"><b>${escapeHtml(project.customerName || "Unknown customer")}</b><small>${escapeHtml(project.name || project.projectName || "Project")} · ₹${Number(project.value || project.amount || 0).toLocaleString("en-IN")} · Completed: ${escapeHtml(date)}</small></div><div class="record-actions">${edit}</div>${form}</div>`;
       }).join("");
       return `<section class="monthly-sales-month" style="margin:14px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px"><h3 style="margin:0 0 8px">${escapeHtml(monthLabel)} <span style="float:right">₹${monthTotal.toLocaleString("en-IN")}</span></h3>${projectRows}</section>`;
     }).join("");
@@ -1693,24 +1713,6 @@ async function renderMonthlySalesProjects() {
         if (msg) msg.textContent = err(error);
         save.disabled = false;
       }
-    });
-    list.querySelectorAll("[data-monthly-sales-delete]").forEach(button => {
-      button.onclick = async () => {
-        if (!isAdmin()) { alert("Only the Admin can delete Monthly Sales records."); return; }
-        if (!confirm("ಈ completed project ದಾಖಲೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ Delete ಮಾಡಬೇಕೇ?")) return;
-        button.disabled = true;
-        try {
-          await db.collection("projects").doc(button.dataset.monthlySalesDelete).delete();
-          clearDashboardSnapshotCache();
-          await updateMonthlySales();
-          await load();
-          await renderMonthlySalesProjects();
-          alert("Monthly Sales record deleted successfully.");
-        } catch (error) {
-          button.disabled = false;
-          alert(err(error));
-        }
-      };
     });
   } catch (error) {
     list.textContent = err(error);
@@ -1761,30 +1763,12 @@ async function renderMonthlyCollectionHistory() {
             ${item.payments.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(payment => `<div style="padding:10px;margin:6px 0;border-radius:9px;background:#f7f9fc;border:1px solid #e8edf3">
               <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b>₹${Number(payment.amount||0).toLocaleString("en-IN")}</b><span style="font-size:13px;color:#64748b">${escapeHtml(payment.date||"")}</span></div>
               <div style="margin-top:5px;font-size:13px;color:#475569">${escapeHtml(payment.method||"Payment method not specified")}${payment.projectName ? " · "+escapeHtml(payment.projectName) : ""}</div>
-              ${isAdmin() ? `<div style="margin-top:9px;text-align:right"><button type="button" data-monthly-collection-delete="${escapeHtml(payment.id)}" style="padding:7px 11px;border:0;border-radius:7px;background:#b42318;color:#fff;font-weight:600">Delete Payment</button></div>` : ""}
               ${payment.reference ? `<div style="margin-top:3px;font-size:12px;color:#64748b">Ref: ${escapeHtml(payment.reference)}</div>` : ""}
             </div>`).join("")}
           </div>
         </details>`).join("")}
       </section>`;
     }).join("");
-    list.querySelectorAll("[data-monthly-collection-delete]").forEach(button => {
-      button.onclick = async () => {
-        if (!isAdmin()) { alert("Only the Admin can delete Monthly Collection records."); return; }
-        if (!confirm("ಈ payment ದಾಖಲೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ Delete ಮಾಡಬೇಕೇ?")) return;
-        button.disabled = true;
-        try {
-          await db.collection("payments").doc(button.dataset.monthlyCollectionDelete).delete();
-          clearDashboardSnapshotCache();
-          await updateMonthlyCollection();
-          await renderMonthlyCollectionHistory();
-          alert("Payment deleted successfully.");
-        } catch (error) {
-          button.disabled = false;
-          alert(err(error));
-        }
-      };
-    });
   } catch (error) { list.textContent = err(error); }
 }
 
@@ -1829,7 +1813,15 @@ async function load() {
   header();
   showMessage("Loading…");
   try {
-    const snapshot = await db.collection(storageCollection(loadingTab)).where("companyId", "==", company).limit(300).get();
+    let query = db.collection(storageCollection(loadingTab)).where("companyId", "==", company);
+    if (isServiceStaff()) {
+      if (loadingTab === "service") query = query.where("moduleType", "==", "service");
+      else if (loadingTab === "installations") query = query.where("moduleType", "==", "installation");
+      else if (loadingTab === "completedService") query = query.where("moduleType", "==", "service").where("status", "==", "Completed");
+      else if (loadingTab === "projects") query = query.where("moduleType", "==", "projects");
+      else if (loadingTab === "followups") query = query.where("sourceModuleType", "in", ["service", "installation", "completedService", "installations"]);
+    }
+    const snapshot = await query.limit(300).get();
     if (thisLoad !== loadVersion || loadingTab !== tab) return;
     rows = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(record => {
       const type = record.moduleType || (storageCollection(loadingTab) === "customers" ? "customer" : storageCollection(loadingTab) === "quotations" ? "quotation" : loadingTab);
@@ -2097,6 +2089,90 @@ async function load() {
 const clearBusinessDataButton = document.getElementById("clearBusinessData");
 if (clearBusinessDataButton) clearBusinessDataButton.addEventListener("click", clearAllBusinessRecords);
 
+
+// Admin-only Staff Management. Staff credentials are created in a secondary
+// Firebase Auth app so the signed-in Admin session is never replaced.
+const staffTabButton = el("staffManagementTab");
+const staffPanel = el("staffManagementPanel");
+const staffForm = el("staffForm");
+let editingStaffUid = "";
+function showStaffPanel() {
+  if (!isAdmin()) return;
+  if (dashboardPanel) dashboardPanel.hidden = true;
+  if (dashboardTabs) dashboardTabs.hidden = true;
+  if (staffPanel) staffPanel.hidden = false;
+  if (backBtn) backBtn.style.display = "inline-block";
+  loadStaffList();
+}
+function hideStaffPanel() {
+  if (staffPanel) staffPanel.hidden = true;
+  if (dashboardPanel) dashboardPanel.hidden = true;
+  if (dashboardTabs) dashboardTabs.hidden = true;
+  if (backBtn) backBtn.style.display = "none";
+}
+async function loadStaffList() {
+  const list = el("staffList"); if (!list || !isAdmin()) return;
+  list.textContent = "Loading staff…";
+  try {
+    const snap = await db.collection("users").where("companyId", "==", company).get();
+    const staff = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.id !== OWNER_UID);
+    if (!staff.length) { list.innerHTML = '<p class="muted">No staff accounts created yet.</p>'; return; }
+    list.innerHTML = staff.map(x => `<div style="padding:12px;border:1px solid #dbe2ea;border-radius:10px;margin:8px 0"><b>${escapeHtml(x.name || "Staff")}</b> · ${escapeHtml(x.department || "Staff")}<div>${escapeHtml(x.phone || "")} · ${escapeHtml(x.email || "")}</div><small>Status: ${x.active === false ? "Inactive" : "Active"}</small><div class="actions" style="margin-top:8px"><button type="button" data-staff-edit="${escapeHtml(x.id)}">Edit</button><button type="button" data-staff-toggle="${escapeHtml(x.id)}">${x.active === false ? "Activate" : "Deactivate"}</button></div></div>`).join("");
+    list.querySelectorAll("[data-staff-edit]").forEach(b => b.onclick = () => {
+      const x = staff.find(v => v.id === b.dataset.staffEdit); if (!x) return;
+      editingStaffUid = x.id;
+      el("staffName").value = x.name || ""; el("staffPhone").value = x.phone || "";
+      el("staffEmail").value = x.email || ""; el("staffEmail").disabled = true;
+      el("staffDepartment").value = x.department || "Office";
+      el("staffPassword").required = false; el("staffPassword").value = "";
+      el("staffPasswordWrap").hidden = true; el("staffForm").hidden = false;
+      el("staffMsg").textContent = "Editing staff details. Email and login password are not changed.";
+    });
+    list.querySelectorAll("[data-staff-toggle]").forEach(b => b.onclick = async () => {
+      const x = staff.find(v => v.id === b.dataset.staffToggle); if (!x) return;
+      const active = x.active === false;
+      if (!confirm(`${active ? "Activate" : "Deactivate"} ${x.name || "this staff account"}?`)) return;
+      try { await db.collection("users").doc(x.id).update({ active, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }); await loadStaffList(); }
+      catch (e) { alert("Could not update staff: " + err(e)); }
+    });
+  } catch (e) { list.textContent = "Could not load staff: " + err(e); }
+}
+if (staffTabButton) staffTabButton.onclick = showStaffPanel;
+if (el("staffManagementDashboardBtn")) el("staffManagementDashboardBtn").onclick = showStaffPanel;
+if (el("staffAddBtn")) el("staffAddBtn").onclick = () => {
+  if (!isAdmin()) return;
+  editingStaffUid = ""; staffForm.reset(); el("staffEmail").disabled = false;
+  el("staffPassword").required = true; el("staffPasswordWrap").hidden = false;
+  el("staffMsg").textContent = ""; staffForm.hidden = false;
+};
+if (el("staffCancel")) el("staffCancel").onclick = () => { staffForm.hidden = true; editingStaffUid = ""; };
+if (staffForm) staffForm.onsubmit = async e => {
+  e.preventDefault(); if (!isAdmin()) { alert("Only Admin can manage staff."); return; }
+  const name = el("staffName").value.trim(), phone = el("staffPhone").value.trim();
+  const email = el("staffEmail").value.trim().toLowerCase(), department = el("staffDepartment").value;
+  const save = staffForm.querySelector('button[type="submit"]'); save.disabled = true;
+  try {
+    if (editingStaffUid) {
+      await db.collection("users").doc(editingStaffUid).update({ name, phone, department, role: department === "Admin" ? "admin" : "staff", updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+    } else {
+      const password = el("staffPassword").value;
+      if (password.length < 6) throw new Error("Temporary password must be at least 6 characters.");
+      const secondaryName = "prakruthi-staff-account-creator";
+      const secondary = firebase.apps.find(a => a.name === secondaryName) || firebase.initializeApp(firebaseConfig, secondaryName);
+      const credential = await secondary.auth().createUserWithEmailAndPassword(email, password);
+      try {
+        await db.collection("users").doc(credential.user.uid).set({ companyId: company, active: true, role: department === "Admin" ? "admin" : "staff", department, name, phone, email, createdAt: firebase.firestore.FieldValue.serverTimestamp(), updatedAt: firebase.firestore.FieldValue.serverTimestamp() });
+      } catch (writeError) {
+        try { await credential.user.delete(); } catch (_) {}
+        throw writeError;
+      } finally { try { await secondary.auth().signOut(); } catch (_) {} }
+    }
+    staffForm.hidden = true; staffForm.reset(); editingStaffUid = ""; el("staffEmail").disabled = false;
+    el("staffMsg").textContent = "Staff profile saved."; await loadStaffList();
+  } catch (e) { el("staffMsg").textContent = err(e); }
+  finally { save.disabled = false; }
+};
+
 auth.onAuthStateChanged(async currentUser => {
   user = currentUser;
   profile = null;
@@ -2115,8 +2191,10 @@ auth.onAuthStateChanged(async currentUser => {
       throw new Error("Your account is inactive or has no valid Prakruthi role. Contact Admin.");
     }
     updateDashboard();
-    updateMonthlySales();
-    updateMonthlyCollection();
+    if (!isServiceStaff()) {
+      updateMonthlySales();
+      updateMonthlyCollection();
+    }
     await load();
   } catch (e) {
     showMessage(err(e));
@@ -2223,6 +2301,7 @@ document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
   };
 });
 backBtn.onclick = () => {
+  if (staffPanel) staffPanel.hidden = true;
   if (dashboardPanel) dashboardPanel.hidden = true;
   if (dashboardTabs) dashboardTabs.hidden = true;
   backBtn.style.display = "none";
