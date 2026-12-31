@@ -1,4 +1,4 @@
-const CACHE_NAME = "prakruthi-pbm-v43-live-app";
+const CACHE_NAME = "prakruthi-pbm-v44-staff-name-only";
 const ASSETS = [
   "./",
   "./index.html",
