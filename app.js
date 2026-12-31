@@ -99,7 +99,10 @@ function err(e) {
   if (e && (e.code === "permission-denied" || e.code === "firestore/permission-denied")) return "Access denied by Firestore security rules.";
   return (e && e.message) || "An unexpected error occurred.";
 }
-function role() { return user && user.uid === OWNER_UID ? "admin" : (profile && profile.role) || ""; }
+function role() {
+  if (user && user.uid === OWNER_UID) return "admin";
+  return String((profile && profile.role) || "").trim().toLowerCase();
+}
 function isAdmin() { return role() === "admin"; }
 function isManager() { return isAdmin() || role() === "manager"; }
 function canRead(c) { if (c === "siteVisits") return isManager() || role() === "staff"; return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads", "lost", "quotations", "service", "installations", "orders", "priceList", "completedService", "completedProjects"].includes(c)); }
