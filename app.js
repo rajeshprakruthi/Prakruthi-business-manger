@@ -151,32 +151,33 @@ function updateDashboard() {
   if (staffAccountsCard) staffAccountsCard.hidden = !(isAdmin() || role() === "staff" || role() === "manager");
   document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
     const key = card.dataset.openTab;
-    const staffCardAllowed = (key === "followups" && card.dataset.recentOnly === "true") ||
-      key === "service" || key === "installations";
-    card.hidden = role() === "staff" && !staffCardAllowed;
-    card.style.display = card.hidden ? "none" : "";
+    card.hidden = isServiceStaff() && !["projects", "service", "completedService", "installations", "followups"].includes(key);
   });
-  document.querySelectorAll(".stat-card:not([data-open-tab])").forEach(card => {
-    const hideForStaff = role() === "staff" && card.id !== "staffAccountsCard";
-    card.hidden = hideForStaff;
-    card.style.display = hideForStaff ? "none" : "";
-  });
-  if (staffAccountsCard && role() === "staff") {
-    staffAccountsCard.hidden = false;
-    staffAccountsCard.style.display = "";
-  }
+  document.querySelectorAll(".stat-card:not([data-open-tab])").forEach(card => { if (isServiceStaff()) card.hidden = true; });
   const allowed = Object.keys(defs).filter(canRead);
   if (!allowed.includes(tab)) tab = allowed[0] || "customers";
   document.querySelectorAll("nav button[data-tab]").forEach(button => button.classList.toggle("active", button.dataset.tab === tab));
   if (el("add")) el("add").hidden = !canCreate(tab) || ["completedProjects", "completedService", "lost"].includes(tab);
 }
 
+// Staff sign-in uses a deterministic internal Firebase email derived from the staff name.
+function staffLoginEmail(name) {
+  const slug = String(name || "").trim().toLowerCase()
+    .normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, ".").replace(/^\\.+|\\.+$/g, "");
+  if (!slug) throw new Error("Enter a valid name.");
+  return `${slug}@staff.prakruthi.local`;
+}
+
 if (el("loginform")) {
   el("loginform").onsubmit = async e => {
     e.preventDefault();
     if (el("loginmsg")) el("loginmsg").textContent = "Signing in…";
-    try { await auth.signInWithEmailAndPassword(el("email").value.trim(), el("password").value); }
-    catch (x) { if (el("loginmsg")) el("loginmsg").textContent = err(x); }
+    try {
+      const enteredName = el("email").value.trim();
+      const loginEmail = enteredName.includes("@") ? enteredName.toLowerCase() : staffLoginEmail(enteredName);
+      await auth.signInWithEmailAndPassword(loginEmail, el("password").value);
+    } catch (x) { if (el("loginmsg")) el("loginmsg").textContent = err(x); }
   };
 }
 if (el("logout")) el("logout").onclick = () => auth.signOut();
@@ -2250,7 +2251,8 @@ if (el("staffCancel")) el("staffCancel").onclick = () => { staffForm.hidden = tr
 if (staffForm) staffForm.onsubmit = async e => {
   e.preventDefault(); if (!isAdmin()) { alert("Only Admin can manage staff."); return; }
   const name = el("staffName").value.trim(), phone = el("staffPhone").value.trim();
-  const email = el("staffEmail").value.trim().toLowerCase(), department = el("staffDepartment").value;
+  const email = staffLoginEmail(name), department = el("staffDepartment").value;
+  el("staffEmail").value = email;
   const save = staffForm.querySelector('button[type="submit"]'); save.disabled = true;
   try {
     if (editingStaffUid) {
