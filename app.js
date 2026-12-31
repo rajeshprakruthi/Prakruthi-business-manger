@@ -146,8 +146,6 @@ function updateDashboard() {
   if (staffTabButton) staffTabButton.hidden = !isAdmin();
   const staffDashboardCard = el("staffManagementCard");
   if (staffDashboardCard) staffDashboardCard.hidden = !isAdmin();
-  const myProfileCard = el("myProfileCard");
-  if (myProfileCard) myProfileCard.hidden = !(role() === "staff" || role() === "manager");
   document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
     const key = card.dataset.openTab;
     card.hidden = isServiceStaff() && !["projects", "service", "completedService", "installations", "followups"].includes(key);
@@ -360,7 +358,6 @@ if (el("recordform")) {
         data[key] = type === "number" ? (value ? Number(value) : 0) : value;
       }
     }
-    if (tab === "service" && !id && !data.dueDate) data.dueDate = todayKey();
     if (tab === "customers") {
       // Keep the customer module compatible with records created from New Leads.
       data.customerName = data.name || "";
@@ -2120,7 +2117,7 @@ async function loadStaffList() {
     const snap = await db.collection("users").where("companyId", "==", company).get();
     const staff = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.id !== OWNER_UID);
     if (!staff.length) { list.innerHTML = '<p class="muted">No staff accounts created yet.</p>'; return; }
-    list.innerHTML = staff.map(x => `<div style="padding:12px;border:1px solid #dbe2ea;border-radius:10px;margin:8px 0"><b>${escapeHtml(x.name || "Staff")}</b><div style="margin-top:4px">Department: ${escapeHtml(x.department || "Staff")}</div><div class="actions" style="margin-top:8px"><button type="button" data-staff-edit="${escapeHtml(x.id)}">Edit</button><button type="button" data-staff-toggle="${escapeHtml(x.id)}">${x.active === false ? "Activate" : "Deactivate"}</button></div></div>`).join("");
+    list.innerHTML = staff.map(x => `<div style="padding:12px;border:1px solid #dbe2ea;border-radius:10px;margin:8px 0"><b>${escapeHtml(x.name || "Staff")}</b> · ${escapeHtml(x.department || "Staff")}<div>${escapeHtml(x.phone || "")} · ${escapeHtml(x.email || "")}</div><small>Status: ${x.active === false ? "Inactive" : "Active"}</small><div class="actions" style="margin-top:8px"><button type="button" data-staff-edit="${escapeHtml(x.id)}">Edit</button><button type="button" data-staff-toggle="${escapeHtml(x.id)}">${x.active === false ? "Activate" : "Deactivate"}</button></div></div>`).join("");
     list.querySelectorAll("[data-staff-edit]").forEach(b => b.onclick = () => {
       const x = staff.find(v => v.id === b.dataset.staffEdit); if (!x) return;
       editingStaffUid = x.id;
@@ -2141,24 +2138,6 @@ async function loadStaffList() {
   } catch (e) { list.textContent = "Could not load staff: " + err(e); }
 }
 if (staffTabButton) staffTabButton.onclick = showStaffPanel;
-function showMyProfile() {
-  if (!user || !profile) return;
-  if (dashboardPanel) dashboardPanel.hidden = false;
-  if (dashboardTabs) dashboardTabs.hidden = false;
-  if (staffPanel) staffPanel.hidden = true;
-  const panel = el("myProfilePanel"), details = el("myProfileDetails");
-  if (!panel || !details) return;
-  details.innerHTML = `<div style="display:grid;gap:10px;padding:12px 0"><div><b>Name:</b> ${escapeHtml(profile.name || "—")}</div><div><b>Mobile:</b> ${escapeHtml(profile.phone || "—")}</div><div><b>Email:</b> ${escapeHtml(profile.email || user.email || "—")}</div><div><b>Department:</b> ${escapeHtml(profile.department || "—")}</div><div><b>Role:</b> ${escapeHtml(role())}</div><div><b>Account Status:</b> ${profile.active === false ? "Inactive" : "Active"}</div></div>`;
-  panel.hidden = false;
-  panel.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-function hideMyProfile() { if (el("myProfilePanel")) el("myProfilePanel").hidden = true; }
-if (el("myProfileCard")) {
-  const openProfile = () => showMyProfile();
-  el("myProfileCard").onclick = openProfile;
-  el("myProfileCard").onkeydown = event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openProfile(); } };
-}
-if (el("closeMyProfile")) el("closeMyProfile").onclick = hideMyProfile;
 if (el("staffManagementCard")) {
   const openStaffManagement = () => showStaffPanel();
   el("staffManagementCard").onclick = openStaffManagement;
