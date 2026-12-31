@@ -5,7 +5,7 @@ service cloud.firestore {
   function owner(){ return signedIn() && request.auth.uid == "qZUESmQWLgbd59F4FWot2jVpVFG2"; }
   function userDoc(){ return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
   function admin(){ return owner() || (signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && userDoc().companyId == 'prakruthi' && userDoc().active == true && userDoc().role == 'admin'); }
-  function serviceStaff(){ return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && userDoc().companyId == 'prakruthi' && userDoc().active == true && userDoc().role == 'staff' && userDoc().department == 'Service'; }
+  function serviceStaff(){ return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && userDoc().companyId == 'prakruthi' && userDoc().active == true && userDoc().role == 'staff' && userDoc().department in ['Service','service','SERVICE']; }
   function serviceRecord(){ return resource.data.companyId == 'prakruthi' && resource.data.moduleType in ['service','installation','projects']; }
   function serviceFollowup(){ return resource.data.companyId == 'prakruthi' && resource.data.sourceModuleType in ['service','installation','completedService','installations']; }
   match /users/{uid} {

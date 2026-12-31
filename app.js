@@ -105,7 +105,7 @@ function role() {
 }
 function isAdmin() { return role() === "admin"; }
 function isManager() { return isAdmin() || role() === "manager"; }
-function isServiceStaff() { return role() === "staff" && String((profile && profile.department) || "").toLowerCase() === "service"; }
+function isServiceStaff() { return role() === "staff" && String((profile && profile.department) || "").trim().toLowerCase() === "service"; }
 function canRead(c) {
   if (isServiceStaff()) return ["projects", "service", "completedService", "installations", "followups"].includes(c);
   if (c === "siteVisits") return isManager() || role() === "staff";
