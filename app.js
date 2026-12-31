@@ -144,8 +144,8 @@ function updateDashboard() {
   if (el("useremail")) el("useremail").textContent = `${user.email || ""} · ${role()}`;
   configureNavigation();
   if (staffTabButton) staffTabButton.hidden = !isAdmin();
-  const staffDashboardButton = el("staffManagementDashboardBtn");
-  if (staffDashboardButton) staffDashboardButton.hidden = !isAdmin();
+  const staffDashboardCard = el("staffManagementCard");
+  if (staffDashboardCard) staffDashboardCard.hidden = !isAdmin();
   document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
     const key = card.dataset.openTab;
     card.hidden = isServiceStaff() && !["projects", "service", "completedService", "installations", "followups"].includes(key);
@@ -2138,7 +2138,13 @@ async function loadStaffList() {
   } catch (e) { list.textContent = "Could not load staff: " + err(e); }
 }
 if (staffTabButton) staffTabButton.onclick = showStaffPanel;
-if (el("staffManagementDashboardBtn")) el("staffManagementDashboardBtn").onclick = showStaffPanel;
+if (el("staffManagementCard")) {
+  const openStaffManagement = () => showStaffPanel();
+  el("staffManagementCard").onclick = openStaffManagement;
+  el("staffManagementCard").onkeydown = event => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openStaffManagement(); }
+  };
+}
 if (el("staffAddBtn")) el("staffAddBtn").onclick = () => {
   if (!isAdmin()) return;
   editingStaffUid = ""; staffForm.reset(); el("staffEmail").disabled = false;
