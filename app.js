@@ -1643,6 +1643,7 @@ async function renderMonthlySalesProjects() {
       const monthLabel = new Date(year, month - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
       const projectRows = monthProjects.map(({ project, date }) => {
         const edit = canUpdate("projects") ? `<button type="button" data-monthly-edit="${escapeHtml(project.id)}">Edit</button>` : "";
+        const deleteButton = isAdmin() ? ` <button type="button" data-monthly-sales-delete="${escapeHtml(project.id)}" style="margin-left:6px;padding:7px 11px;border:0;border-radius:7px;background:#b42318;color:#fff;font-weight:600">Delete</button>` : "";
         const form = canUpdate("projects") ? `<form data-monthly-edit-form="${escapeHtml(project.id)}" hidden style="margin:10px 0;padding:12px;border:1px solid #dbe2ea;border-radius:8px;display:none;max-width:460px">
           <label style="display:block;margin:7px 0">Customer Name<input name="customerName" required value="${escapeHtml(project.customerName || "")}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
           <label style="display:block;margin:7px 0">Project Name<input name="name" required value="${escapeHtml(project.name || project.projectName || "")}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
@@ -1651,7 +1652,7 @@ async function renderMonthlySalesProjects() {
           <label style="display:block;margin:7px 0">Completion Date<input name="completedDate" type="date" value="${escapeHtml(date)}" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label>
           <button type="submit">Save Changes</button> <button type="button" data-monthly-cancel="${escapeHtml(project.id)}">Cancel</button><small data-monthly-msg style="display:block;margin-top:6px"></small>
         </form>` : "";
-        return `<div class="record" style="margin:10px 0;padding:10px 0;border-bottom:1px solid #e5e7eb"><div class="record-info"><b>${escapeHtml(project.customerName || "Unknown customer")}</b><small>${escapeHtml(project.name || project.projectName || "Project")} · ₹${Number(project.value || project.amount || 0).toLocaleString("en-IN")} · Completed: ${escapeHtml(date)}</small></div><div class="record-actions">${edit}</div>${form}</div>`;
+        return `<div class="record" style="margin:10px 0;padding:10px 0;border-bottom:1px solid #e5e7eb"><div class="record-info"><b>${escapeHtml(project.customerName || "Unknown customer")}</b><small>${escapeHtml(project.name || project.projectName || "Project")} · ₹${Number(project.value || project.amount || 0).toLocaleString("en-IN")} · Completed: ${escapeHtml(date)}</small></div><div class="record-actions">${edit}${deleteButton}</div>${form}</div>`;
       }).join("");
       return `<section class="monthly-sales-month" style="margin:14px 0;padding:12px;border:1px solid #e2e8f0;border-radius:10px"><h3 style="margin:0 0 8px">${escapeHtml(monthLabel)} <span style="float:right">₹${monthTotal.toLocaleString("en-IN")}</span></h3>${projectRows}</section>`;
     }).join("");
@@ -1692,6 +1693,24 @@ async function renderMonthlySalesProjects() {
         if (msg) msg.textContent = err(error);
         save.disabled = false;
       }
+    });
+    list.querySelectorAll("[data-monthly-sales-delete]").forEach(button => {
+      button.onclick = async () => {
+        if (!isAdmin()) { alert("Only the Admin can delete Monthly Sales records."); return; }
+        if (!confirm("ಈ completed project ದಾಖಲೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ Delete ಮಾಡಬೇಕೇ?")) return;
+        button.disabled = true;
+        try {
+          await db.collection("projects").doc(button.dataset.monthlySalesDelete).delete();
+          clearDashboardSnapshotCache();
+          await updateMonthlySales();
+          await load();
+          await renderMonthlySalesProjects();
+          alert("Monthly Sales record deleted successfully.");
+        } catch (error) {
+          button.disabled = false;
+          alert(err(error));
+        }
+      };
     });
   } catch (error) {
     list.textContent = err(error);
@@ -1742,12 +1761,30 @@ async function renderMonthlyCollectionHistory() {
             ${item.payments.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(payment => `<div style="padding:10px;margin:6px 0;border-radius:9px;background:#f7f9fc;border:1px solid #e8edf3">
               <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b>₹${Number(payment.amount||0).toLocaleString("en-IN")}</b><span style="font-size:13px;color:#64748b">${escapeHtml(payment.date||"")}</span></div>
               <div style="margin-top:5px;font-size:13px;color:#475569">${escapeHtml(payment.method||"Payment method not specified")}${payment.projectName ? " · "+escapeHtml(payment.projectName) : ""}</div>
+              ${isAdmin() ? `<div style="margin-top:9px;text-align:right"><button type="button" data-monthly-collection-delete="${escapeHtml(payment.id)}" style="padding:7px 11px;border:0;border-radius:7px;background:#b42318;color:#fff;font-weight:600">Delete Payment</button></div>` : ""}
               ${payment.reference ? `<div style="margin-top:3px;font-size:12px;color:#64748b">Ref: ${escapeHtml(payment.reference)}</div>` : ""}
             </div>`).join("")}
           </div>
         </details>`).join("")}
       </section>`;
     }).join("");
+    list.querySelectorAll("[data-monthly-collection-delete]").forEach(button => {
+      button.onclick = async () => {
+        if (!isAdmin()) { alert("Only the Admin can delete Monthly Collection records."); return; }
+        if (!confirm("ಈ payment ದಾಖಲೆಯನ್ನು ಶಾಶ್ವತವಾಗಿ Delete ಮಾಡಬೇಕೇ?")) return;
+        button.disabled = true;
+        try {
+          await db.collection("payments").doc(button.dataset.monthlyCollectionDelete).delete();
+          clearDashboardSnapshotCache();
+          await updateMonthlyCollection();
+          await renderMonthlyCollectionHistory();
+          alert("Payment deleted successfully.");
+        } catch (error) {
+          button.disabled = false;
+          alert(err(error));
+        }
+      };
+    });
   } catch (error) { list.textContent = err(error); }
 }
 
