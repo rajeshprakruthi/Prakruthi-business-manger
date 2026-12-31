@@ -151,9 +151,21 @@ function updateDashboard() {
   if (staffAccountsCard) staffAccountsCard.hidden = !(isAdmin() || role() === "staff" || role() === "manager");
   document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
     const key = card.dataset.openTab;
-    card.hidden = isServiceStaff() && !["projects", "service", "completedService", "installations", "followups"].includes(key);
+    const staffCardAllowed = (key === "followups" && card.dataset.recentOnly === "true") ||
+      key === "service" || key === "installations";
+    const hideForStaff = role() === "staff" && !staffCardAllowed;
+    card.hidden = hideForStaff;
+    card.style.display = hideForStaff ? "none" : "";
   });
-  document.querySelectorAll(".stat-card:not([data-open-tab])").forEach(card => { if (isServiceStaff()) card.hidden = true; });
+  document.querySelectorAll(".stat-card:not([data-open-tab])").forEach(card => {
+    const hideForStaff = role() === "staff" && card.id !== "staffAccountsCard";
+    card.hidden = hideForStaff;
+    card.style.display = hideForStaff ? "none" : "";
+  });
+  if (staffAccountsCard && role() === "staff") {
+    staffAccountsCard.hidden = false;
+    staffAccountsCard.style.display = "";
+  }
   const allowed = Object.keys(defs).filter(canRead);
   if (!allowed.includes(tab)) tab = allowed[0] || "customers";
   document.querySelectorAll("nav button[data-tab]").forEach(button => button.classList.toggle("active", button.dataset.tab === tab));
