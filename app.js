@@ -1958,6 +1958,10 @@ async function load() {
     if (thisLoad !== loadVersion || loadingTab !== tab) return;
     render();
 
+    // Always calculate dashboard totals from a fresh Firestore snapshot.
+    // The same collection can be queried while opening a module; reusing that
+    // short-lived cache here could leave Dashboard cards showing stale counts.
+    clearDashboardSnapshotCache();
     for (const [collection, countId] of [["leads", "newLeads"], ["customers", "customers"], ["siteVisits", "siteVisits"], ["followups", "followups"], ["projects", "projects"], ["quotations", "quotations"], ["payments", "payments"], ["lost", "lost"], ["service", "service"], ["completedService", "completedService"], ["completedProjects", "completedProjects"], ["installations", "installations"], ["orders", "orders"], ["priceList", "priceList"]]) {
       if (!canRead(collection) || !el(countId)) continue;
       try {
