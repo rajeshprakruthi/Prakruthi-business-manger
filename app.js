@@ -141,6 +141,7 @@ function configureNavigation() {
   });
 }
 function updateDashboard() {
+  document.body.classList.toggle("staff-dashboard", role() === "staff");
   if (el("useremail")) el("useremail").textContent = `${user.email || ""} · ${role()}`;
   configureNavigation();
   if (staffTabButton) staffTabButton.hidden = !isAdmin();
@@ -162,6 +163,15 @@ function updateDashboard() {
     card.hidden = hideForStaff;
     card.style.display = hideForStaff ? "none" : "";
   });
+  if (role() === "staff") {
+    document.querySelectorAll("#dashboard .stat-card").forEach(card => {
+      const key = card.dataset.openTab || "";
+      const allowed = (key === "followups" && card.dataset.recentOnly === "true") ||
+        key === "service" || key === "installations" || card.id === "staffAccountsCard";
+      card.hidden = !allowed;
+      card.style.display = allowed ? "" : "none";
+    });
+  }
   if (staffAccountsCard && role() === "staff") {
     staffAccountsCard.hidden = false;
     staffAccountsCard.style.display = "";
@@ -2207,7 +2217,7 @@ async function loadStaffList() {
     const snap = await db.collection("users").where("companyId", "==", company).get();
     const staff = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.id !== OWNER_UID);
     if (!staff.length) { list.innerHTML = '<p class="muted">No staff accounts created yet.</p>'; return; }
-    list.innerHTML = staff.map(x => `<div style="padding:12px;border:1px solid #dbe2ea;border-radius:10px;margin:8px 0"><b>${escapeHtml(x.name || "Staff")}</b><div class="actions" style="margin-top:8px"><button type="button" data-staff-edit="${escapeHtml(x.id)}">Edit</button><button type="button" data-staff-toggle="${escapeHtml(x.id)}">${x.active === false ? "Activate" : "Deactivate"}</button></div></div>`).join("");
+    list.innerHTML = staff.map(x => `<div style="padding:12px;border:1px solid #dbe2ea;border-radius:10px;margin:8px 0"><b>${escapeHtml(x.name || "Staff")}</b><div class="actions" style="margin-top:8px"><button type="button" data-staff-edit="${escapeHtml(x.id)}">Edit</button><button type="button" data-staff-toggle="${escapeHtml(x.id)}">${x.active === false ? "Activate" : "Deactivate"}</button><button type="button" data-staff-delete="${escapeHtml(x.id)}" class="danger">Delete</button></div></div>`).join("");
     list.querySelectorAll("[data-staff-edit]").forEach(b => b.onclick = () => {
       const x = staff.find(v => v.id === b.dataset.staffEdit); if (!x) return;
       editingStaffUid = x.id;
@@ -2224,6 +2234,17 @@ async function loadStaffList() {
       if (!confirm(`${active ? "Activate" : "Deactivate"} ${x.name || "this staff account"}?`)) return;
       try { await db.collection("users").doc(x.id).update({ active, updatedAt: firebase.firestore.FieldValue.serverTimestamp() }); await loadStaffList(); }
       catch (e) { alert("Could not update staff: " + err(e)); }
+    });
+    list.querySelectorAll("[data-staff-delete]").forEach(b => b.onclick = async () => {
+      const x = staff.find(v => v.id === b.dataset.staffDelete); if (!x || !isAdmin()) return;
+      if (x.id === OWNER_UID) { alert("The Owner account cannot be deleted."); return; }
+      const confirmed = confirm(`Delete ${x.name || "this staff"} profile? This removes their Prakruthi app access. This action cannot be undone.`);
+      if (!confirmed) return;
+      try {
+        await db.collection("users").doc(x.id).delete();
+        await loadStaffList();
+        if (el("staffMsg")) el("staffMsg").textContent = "Staff profile deleted. Firebase Authentication login credential may still remain; remove it from Firebase Authentication or use an Admin SDK backend for complete account deletion.";
+      } catch (e) { alert("Could not delete staff profile: " + err(e)); }
     });
   } catch (e) { list.textContent = "Could not load staff: " + err(e); }
 }

@@ -59,3 +59,11 @@
 
 /* Staff Dashboard card visibility override. */
 .stat-card[hidden] { display: none !important; }
+
+/* Staff role: show only Today's Follow-ups, Service, New Installation and Accounts. */
+body.staff-dashboard #dashboard .stat-card:not([data-recent-only="true"]):not([data-open-tab="service"]):not([data-open-tab="installations"]):not(#staffAccountsCard) {
+  display: none !important;
+}
+body.staff-dashboard #dashboard .stat-card[data-open-tab="followups"]:not([data-recent-only="true"]) {
+  display: none !important;
+}
