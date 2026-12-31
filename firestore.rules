@@ -30,6 +30,11 @@ service cloud.firestore {
    allow create, update: if admin() || (serviceStaff() && request.resource.data.companyId == 'prakruthi' && request.resource.data.sourceModuleType in ['service','installation','completedService','installations']);
    allow delete: if admin();
   }
+  match /staffTransactions/{id} {
+   allow read: if admin() || (signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && resource.data.companyId == 'prakruthi' && resource.data.staffUid == request.auth.uid && userDoc().companyId == 'prakruthi' && userDoc().active == true && userDoc().role == 'staff');
+   allow create: if admin() && request.resource.data.companyId == 'prakruthi' || (signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) && userDoc().companyId == 'prakruthi' && userDoc().active == true && userDoc().role == 'staff' && request.resource.data.companyId == 'prakruthi' && request.resource.data.staffUid == request.auth.uid && request.resource.data.createdBy == request.auth.uid && request.resource.data.type in ['collection','expense']);
+   allow update, delete: if admin();
+  }
   match /{c}/{id} {
    allow read, write: if admin() && c in ['quotations','payments','siteVisits'];
   }

@@ -148,6 +148,7 @@ function updateDashboard() {
   if (staffDashboardCard) staffDashboardCard.hidden = !isAdmin();
   const myProfileCard = el("myProfileCard");
   if (myProfileCard) myProfileCard.hidden = !(role() === "staff" || role() === "manager");
+  if (staffAccountsCard) staffAccountsCard.hidden = !(isAdmin() || role() === "staff" || role() === "manager");
   document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
     const key = card.dataset.openTab;
     card.hidden = isServiceStaff() && !["projects", "service", "completedService", "installations", "followups"].includes(key);
@@ -2092,6 +2093,68 @@ async function load() {
 const clearBusinessDataButton = document.getElementById("clearBusinessData");
 if (clearBusinessDataButton) clearBusinessDataButton.addEventListener("click", clearAllBusinessRecords);
 
+
+// Staff cashbook: customer collections, funds issued, expenses and returns.
+const staffAccountsCard = el("staffAccountsCard");
+let staffAccountPeople = [];
+function openStaffAccounts() {
+  if (!user || !profile || !["admin", "manager", "staff"].includes(role())) return;
+  if (dashboardPanel) dashboardPanel.hidden = true;
+  if (dashboardTabs) dashboardTabs.hidden = true;
+  if (staffPanel) staffPanel.hidden = true;
+  if (el("myProfilePanel")) el("myProfilePanel").hidden = true;
+  el("staffAccountsPanel").hidden = false;
+  el("staffAccountsTitle").textContent = isAdmin() ? "Staff Accounts – All Staff" : "My Accounts";
+  el("staffAccountPersonWrap").hidden = !isAdmin();
+  el("staffAccountType").innerHTML = isAdmin()
+    ? '<option value="collection">Customer Collection</option><option value="issued">Amount Given to Staff</option><option value="expense">Staff Expense</option><option value="returned">Amount Returned to Company</option>'
+    : '<option value="collection">Customer Collection</option><option value="expense">Staff Expense</option>';
+  el("staffAccountDate").value = todayKey();
+  loadStaffAccounts();
+}
+async function loadStaffAccounts() {
+  const list = el("staffAccountsList"), summary = el("staffAccountsSummary");
+  list.textContent = "Loading accounts…";
+  try {
+    if (isAdmin()) {
+      const usersSnap = await db.collection("users").where("companyId", "==", company).get();
+      staffAccountPeople = usersSnap.docs.map(d => ({ id:d.id, ...d.data() })).filter(x => x.id !== OWNER_UID && x.active !== false && x.role === "staff");
+      el("staffAccountPerson").innerHTML = staffAccountPeople.map(x => `<option value="${escapeHtml(x.id)}">${escapeHtml(x.name || x.email || "Staff")}</option>`).join("");
+    } else {
+      staffAccountPeople = [{ id:user.uid, ...profile }];
+    }
+    let query = db.collection("staffTransactions").where("companyId", "==", company);
+    if (!isAdmin()) query = query.where("staffUid", "==", user.uid);
+    const snap = await query.get();
+    const items = snap.docs.map(d => ({id:d.id,...d.data()})).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+    const total = type => items.filter(x=>x.type===type).reduce((n,x)=>n+Number(x.amount||0),0);
+    const collected=total("collection"), issued=total("issued"), expense=total("expense"), returned=total("returned");
+    const cards = isAdmin() ? [["Total Collection",collected],["Given to Staff",issued],["Staff Expenses",expense],["Returned to Company",returned],["Staff-held Balance",collected+issued-expense-returned]] : [["My Collection",collected],["Amount Given",issued],["My Expenses",expense],["Returned",returned],["My Cash Balance",collected+issued-expense-returned]];
+    summary.innerHTML = cards.map(([label,value])=>`<div class="stat-card"><small>${label}</small><strong>₹${Number(value).toLocaleString("en-IN")}</strong></div>`).join("");
+    list.innerHTML = items.length ? items.map(x=>`<div style="padding:11px;border:1px solid #dbe2ea;border-radius:9px;margin:8px 0"><b>${escapeHtml(x.staffName||"Staff")}</b> · ${escapeHtml(({collection:"Customer Collection",issued:"Amount Given to Staff",expense:"Staff Expense",returned:"Returned to Company"})[x.type]||x.type)}<div>₹${Number(x.amount||0).toLocaleString("en-IN")} · ${escapeHtml(x.date||"—")}</div>${x.customerName?`<div>Customer: ${escapeHtml(x.customerName)}</div>`:""}<div>${escapeHtml(x.details||"")}</div><small>${escapeHtml(x.mode||"")}${x.reference?" · "+escapeHtml(x.reference):""}</small></div>`).join("") : '<p class="muted">No account entries yet.</p>';
+  } catch(e) { list.textContent = "Could not load staff accounts: "+err(e); }
+}
+if (staffAccountsCard) {
+  const open = () => openStaffAccounts();
+  staffAccountsCard.onclick = open;
+  staffAccountsCard.onkeydown = e => { if(e.key==="Enter"||e.key===" "){e.preventDefault();open();} };
+}
+if (el("closeStaffAccounts")) el("closeStaffAccounts").onclick = () => { el("staffAccountsPanel").hidden=true; if(dashboardPanel) dashboardPanel.hidden=false; if(dashboardTabs) dashboardTabs.hidden=false; };
+if (el("staffAccountForm")) el("staffAccountForm").onsubmit = async e => {
+  e.preventDefault();
+  const type=el("staffAccountType").value, staffUid=isAdmin()?el("staffAccountPerson").value:user.uid;
+  const person=staffAccountPeople.find(x=>x.id===staffUid) || (staffUid===user.uid?profile:null);
+  if(!person) { el("staffAccountMsg").textContent="Select a staff member."; return; }
+  if(!isAdmin() && !["collection","expense"].includes(type)) { el("staffAccountMsg").textContent="Not allowed."; return; }
+  const amount=Number(el("staffAccountAmount").value);
+  if(!(amount>0)) { el("staffAccountMsg").textContent="Enter a valid amount."; return; }
+  const save=el("staffAccountForm").querySelector('button[type="submit"]'); save.disabled=true;
+  try {
+    await db.collection("staffTransactions").add({companyId:company,staffUid,staffName:person.name||user.email||"Staff",type,amount,date:el("staffAccountDate").value,customerName:type==="collection"?el("staffAccountCustomer").value.trim():"",details:el("staffAccountDetails").value.trim(),mode:el("staffAccountMode").value,reference:el("staffAccountReference").value.trim(),createdBy:user.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    el("staffAccountForm").reset(); el("staffAccountDate").value=todayKey(); el("staffAccountMsg").textContent="Entry saved."; await loadStaffAccounts();
+  } catch(e) { el("staffAccountMsg").textContent=err(e); }
+  finally { save.disabled=false; }
+};
 
 // Admin-only Staff Management. Staff credentials are created in a secondary
 // Firebase Auth app so the signed-in Admin session is never replaced.
