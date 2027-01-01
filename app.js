@@ -1018,6 +1018,7 @@ async function render() {
           updateData.totalPaid = Math.max(0, Number(updateData.billAmount || 0) - billPendingAmount);
         }
         await db.collection(storageCollection(tab)).doc(button.dataset.complete).update(updateData);
+        clearDashboardSnapshotCache();
         await load();
         alert(tab === "service" ? "Service completed. Amount and pending bill saved." : "Marked as completed.");
       } catch (error) { alert(err(error)); }
@@ -1085,7 +1086,7 @@ async function render() {
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
         await batch.commit();
-        clearDashboardSnapshotCache(); dashboardSnapshotCache.clear(); await updateMonthlyCollection(); await load(); alert("Payment saved.");
+        clearDashboardSnapshotCache(); await updateMonthlyCollection(); await load(); alert("Payment saved.");
       } catch (error) { alert(err(error)); }
     };
   });
@@ -1665,34 +1666,43 @@ async function getBalanceSummary() {
     .filter(service => String(service.moduleType || "").trim().toLowerCase() === "service" &&
       String(service.status || "").trim().toLowerCase() === "completed" &&
       Number(service.billAmount || service.serviceAmount || service.amount || 0) > 0);
+
   const totals = {};
-  const addBill = (name, amount) => {
+  const ensure = name => {
     const key = String(name || "Unknown customer").trim() || "Unknown customer";
-    if (!totals[key]) totals[key] = { customerName: key, projectAmount: 0, received: 0, balance: 0, details: [] };
-    totals[key].projectAmount += Number(amount || 0);
+    if (!totals[key]) totals[key] = { customerName: key, projectAmount: 0, received: 0, serviceBalance: 0, balance: 0, details: [] };
+    return totals[key];
   };
-  completedProjects.forEach(project => addBill(project.customerName, project.value || project.amount || 0));
-  completedServices.forEach(service => addBill(service.customerName || service.name, service.billAmount || service.serviceAmount || service.amount || 0));
+
+  completedProjects.forEach(project => {
+    ensure(project.customerName).projectAmount += Number(project.value || project.amount || 0);
+  });
+  completedServices.forEach(service => {
+    const item = ensure(service.customerName || service.name);
+    const bill = Number(service.billAmount || service.serviceAmount || service.amount || 0);
+    const pending = Number(service.billPendingAmount != null ? service.billPendingAmount : (service.balanceAmount != null ? service.balanceAmount : bill));
+    item.serviceBalance += Math.max(0, Math.min(bill, pending));
+  });
+
   const projectIds = new Set(completedProjects.map(project => project.id));
-  const serviceIds = new Set(completedServices.map(service => service.id));
   paymentSnap.docs.forEach(doc => {
     const payment = { id: doc.id, ...doc.data() };
+    // Service payments already reduce the service's saved billPendingAmount.
+    if (payment.sourceType === "service" || payment.sourceRecordId) return;
     const linkedProject = payment.projectId && projectIds.has(payment.projectId);
-    const linkedService = payment.sourceType === "service" && payment.sourceRecordId && serviceIds.has(payment.sourceRecordId);
-    const legacyMatch = !payment.projectId && !payment.sourceRecordId &&
-      [...completedProjects, ...completedServices].some(item =>
-        String(item.customerName || item.name || "").trim().toLowerCase() === String(payment.customerName || "").trim().toLowerCase()
-      );
-    if (!linkedProject && !linkedService && !legacyMatch) return;
-    const key = String(payment.customerName || "Unknown customer").trim() || "Unknown customer";
-    if (!totals[key]) totals[key] = { customerName: key, projectAmount: 0, received: 0, balance: 0, details: [] };
-    totals[key].received += Number(payment.amount || 0);
-    totals[key].details.push({ date: payment.date || "", amount: Number(payment.amount || 0), method: payment.method || "", reference: payment.reference || "" });
+    const legacyMatch = !payment.projectId && completedProjects.some(project =>
+      String(project.customerName || "").trim().toLowerCase() === String(payment.customerName || "").trim().toLowerCase()
+    );
+    if (!linkedProject && !legacyMatch) return;
+    const item = ensure(payment.customerName);
+    item.received += Number(payment.amount || 0);
+    item.details.push({ date: payment.date || "", amount: Number(payment.amount || 0), method: payment.method || "", reference: payment.reference || "", collectedBy: payment.collectedBy || "" });
   });
+
   return Object.values(totals).map(item => ({
     ...item,
-    balance: Math.max(0, item.projectAmount - item.received)
-  })).filter(item => item.projectAmount > 0 || item.received > 0)
+    balance: Math.max(0, item.projectAmount - item.received) + item.serviceBalance
+  })).filter(item => item.projectAmount > 0 || item.serviceBalance > 0 || item.received > 0)
     .sort((a, b) => b.balance - a.balance);
 }
 
