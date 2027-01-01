@@ -702,24 +702,66 @@ async function render() {
           (service.balanceAmount != null ? Number(service.balanceAmount) : bill - paid));
         return { service, bill, paid, balance, matchedPayments };
       }).filter(item => item.bill > 0 || item.matchedPayments.length > 0);
-      const serviceDetailsHtml = '<h3>Service Payment Details</h3>' + (servicePaymentRows.filter(item => item.balance > 0).length ? servicePaymentRows.filter(item => item.balance > 0).map((item, index) =>
+      const collectedServiceRows = servicePaymentRows.filter(item => item.matchedPayments.length > 0);
+      const serviceDetailsHtml = '<h3>Service Payment Details</h3>' + (collectedServiceRows.length ? collectedServiceRows.map((item, index) =>
         `<div class="record" style="display:block;border-bottom:1px solid #e5e7eb;padding:10px 0">
-          <button type="button" data-service-payment-toggle="service-due-${index}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;border:0;background:transparent;padding:6px 0;text-align:left;cursor:pointer;color:inherit">
+          <button type="button" data-service-payment-toggle="service-collected-${index}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;border:0;background:transparent;padding:6px 0;text-align:left;cursor:pointer;color:inherit">
             <b>${escapeHtml(item.service.customerName || item.service.name || "Unknown customer")}</b>
-            <b>Balance: ₹${item.balance.toLocaleString("en-IN")}</b>
+            <b>Collected: ₹${item.paid.toLocaleString("en-IN")}</b>
           </button>
-          <div data-service-payment-details="service-due-${index}" hidden style="padding:10px;margin-top:6px;border-left:3px solid #d6b85a;background:#f8fafc;border-radius:6px">
+          <div data-service-payment-details="service-collected-${index}" hidden style="padding:10px;margin-top:6px;border-left:3px solid #d6b85a;background:#f8fafc;border-radius:6px">
             <div style="font-size:13px;margin-bottom:8px">Bill Amount: ₹${item.bill.toLocaleString("en-IN")} · Paid: ₹${item.paid.toLocaleString("en-IN")} · Balance: ₹${item.balance.toLocaleString("en-IN")}</div>
-            ${item.matchedPayments.length ? item.matchedPayments.map(payment =>
+            ${item.matchedPayments.map(payment =>
               `<div style="display:flex;flex-wrap:wrap;gap:12px;padding:7px 0;border-top:1px solid #e5e7eb;margin-top:7px;font-size:13px">
                 <span>Amount: ₹${Number(payment.amount || 0).toLocaleString("en-IN")}</span>
                 <span>Date: ${escapeHtml(payment.date || "—")}</span>
                 <span>Method: ${escapeHtml(payment.method || "—")}</span>
                 <span>Collected By: ${escapeHtml(payment.collectedBy || "—")}</span>
                 ${payment.reference ? `<span>Reference: ${escapeHtml(payment.reference)}</span>` : ""}
-              </div>`).join("") : '<small>No service payments recorded yet.</small>'}
+              </div>`).join("")}
           </div>
-        </div>`).join("") : '<p>No service balance pending.</p>');
+        </div>`).join("") : '<p>No service payments collected yet.</p>');
+      if (serviceMonthlyCollectionOnly) {
+        const monthly = new Map();
+        payments.filter(payment => payment.sourceType === "service" && payment.sourceRecordId)
+          .forEach(payment => {
+            const date = String(payment.date || "");
+            const match = date.match(/^(\\d{4})-(\\d{2})/);
+            const key = match ? `${match[1]}-${match[2]}` : "Unknown date";
+            if (!monthly.has(key)) monthly.set(key, { key, total: 0, entries: [] });
+            const group = monthly.get(key);
+            group.total += Number(payment.amount || 0);
+            group.entries.push(payment);
+          });
+        const monthLabel = key => {
+          const match = key.match(/^(\\d{4})-(\\d{2})$/);
+          if (!match) return key;
+          return new Date(Number(match[1]), Number(match[2]) - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+        };
+        const monthlyRows = Array.from(monthly.values()).sort((a,b) => b.key.localeCompare(a.key));
+        if (!panel) return;
+        panel.innerHTML = '<h3>Total Service Collection – Monthly Details</h3>' +
+          (monthlyRows.length ? monthlyRows.map((group,index) =>
+            `<div style="border-bottom:1px solid #e5e7eb;padding:10px 0">
+              <button type="button" data-service-month-toggle="service-month-${index}" style="display:flex;width:100%;justify-content:space-between;gap:12px;border:0;background:transparent;padding:6px 0;text-align:left;cursor:pointer;color:inherit">
+                <b>${escapeHtml(monthLabel(group.key))}</b><b>₹${group.total.toLocaleString("en-IN")}</b>
+              </button>
+              <div data-service-month-details="service-month-${index}" hidden style="padding:8px 10px;background:#f8fafc;border-left:3px solid #d6b85a">
+                ${group.entries.sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(payment =>
+                  `<div style="padding:7px 0;border-bottom:1px solid #e5e7eb;font-size:13px">
+                    <b>${escapeHtml(payment.customerName || "Customer")}</b> · ₹${Number(payment.amount||0).toLocaleString("en-IN")}
+                    <div>${escapeHtml(payment.date || "—")} · ${escapeHtml(payment.method || "—")} · Collected By: ${escapeHtml(payment.collectedBy || "—")}</div>
+                  </div>`).join("")}
+              </div>
+            </div>`).join("") : '<p>No service payments collected yet.</p>');
+        panel.addEventListener("click", event => {
+          const button = event.target.closest("[data-service-month-toggle]");
+          if (!button) return;
+          const details = panel.querySelector(`[data-service-month-details="${button.dataset.serviceMonthToggle}"]`);
+          if (details) details.hidden = !details.hidden;
+        });
+        return;
+      }
       if (servicePaymentsOnly) {
         if (!panel) return;
         panel.innerHTML = serviceDetailsHtml;
@@ -1706,6 +1748,14 @@ function yesterdayKey() {
 }
 
 let servicePaymentsOnly = false;
+let serviceMonthlyCollectionOnly = false;
+
+async function getServiceTotalCollected() {
+  const paymentSnap = await getDashboardSnapshot("payments");
+  return paymentSnap.docs.map(doc => doc.data() || {})
+    .filter(payment => payment.sourceType === "service" && payment.sourceRecordId)
+    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+}
 
 async function getServiceOnlyBalance() {
   const [customerSnap, paymentSnap] = await Promise.all([
@@ -2254,6 +2304,14 @@ async function load() {
         el(countId).textContent = "–";
       }
     }
+    if (el("serviceTotalCollectionAmount")) {
+      try {
+        const serviceCollected = await getServiceTotalCollected();
+        el("serviceTotalCollectionAmount").textContent = "₹" + serviceCollected.toLocaleString("en-IN");
+      } catch (e) {
+        el("serviceTotalCollectionAmount").textContent = "–";
+      }
+    }
     if (el("serviceBalanceAmount")) {
       try {
         const serviceBalance = await getServiceOnlyBalance();
@@ -2604,6 +2662,7 @@ document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
   card.setAttribute("tabindex", "0");
   const openCard = () => {
     servicePaymentsOnly = card.id === "servicePaymentDetailsCard";
+    serviceMonthlyCollectionOnly = card.id === "serviceTotalCollectionCard";
     closeDashboardHistories();
     openModule(card.dataset.openTab, card.dataset.recentOnly === "true");
   };
