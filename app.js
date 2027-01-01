@@ -163,7 +163,7 @@ function updateDashboard() {
     const generalGroup = ["leads", "customers", "siteVisits", "projects", "completedProjects", "quotations", "payments", "orders", "lost"].includes(key);
     const isTodayFollowups = key === "followups" && card.dataset.recentOnly === "true";
     const isFollowupCustomers = key === "followups" && card.dataset.recentOnly !== "true";
-    const servicePaymentCard = card.id === "serviceBalanceCard" || card.id === "servicePaymentDetailsCard";
+    const servicePaymentCard = card.id === "serviceBalanceCard" || card.id === "servicePaymentDetailsCard" || card.id === "serviceTotalCollectionCard";
     const adminAllowed = adminDashboardView === "service"
       ? serviceGroup || isTodayFollowups || servicePaymentCard
       : adminDashboardView === "general"
