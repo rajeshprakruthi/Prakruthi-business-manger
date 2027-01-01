@@ -191,6 +191,30 @@ function staffLoginEmail(name) {
   return `${slug}@staff.prakruthi.local`;
 }
 
+if (el("adminForgotPassword")) {
+  el("adminForgotPassword").onclick = async () => {
+    const email = String(el("email")?.value || "").trim().toLowerCase();
+    const msg = el("loginmsg");
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (msg) msg.textContent = "Admin email address enter madi. Staff name inda password reset aguvudilla.";
+      el("email")?.focus();
+      return;
+    }
+    if (msg) msg.textContent = "Password reset email kaluhisuttide…";
+    try {
+      await auth.sendPasswordResetEmail(email);
+      if (msg) msg.textContent = "Password reset link nimma admin email ge kaluhisalagide. Inbox / Spam check madi.";
+    } catch (x) {
+      if (msg) {
+        const code = x && x.code;
+        msg.textContent = code === "auth/invalid-email" ? "Email address sari illa." :
+          code === "auth/too-many-requests" ? "Tumba requests agive. Swalpa samaya bittu matte try madi." :
+          "Password reset email kaluhisalu agalilla: " + err(x);
+      }
+    }
+  };
+}
+
 if (el("loginform")) {
   el("loginform").onsubmit = async e => {
     e.preventDefault();

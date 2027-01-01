@@ -67,3 +67,5 @@ body.staff-dashboard #dashboard .stat-card:not([data-recent-only="true"]):not([d
 body.staff-dashboard #dashboard .stat-card[data-open-tab="followups"]:not([data-recent-only="true"]) {
   display: none !important;
 }
+
+.forgot-password{display:block;margin:10px 0 0;padding:0;border:0;background:transparent;color:#c9a45c;text-decoration:underline;cursor:pointer;font:inherit}
