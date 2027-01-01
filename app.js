@@ -994,22 +994,13 @@ async function render() {
       if (!record) return;
       let serviceAmount = Number(record.billAmount || record.serviceAmount || record.amount || 0);
       let billPendingAmount = Number(record.billPendingAmount || record.balanceAmount || 0);
-      let billStatus = record.billStatus || "Bill";
+      let billStatus = "Bill";
       if (tab === "service") {
-        const choice = prompt('Select type: enter "BILL" or "BILL PENDING".', billPendingAmount > 0 ? "BILL PENDING" : "BILL");
-        if (choice === null) return;
-        const selected = String(choice).trim().toLowerCase();
-        if (!["bill", "bill pending"].includes(selected)) { alert('Please enter BILL or BILL PENDING.'); return; }
-        billStatus = selected === "bill" ? "Bill" : "Bill Pending";
-        if (billStatus === "Bill") {
-          const amountInput = prompt("Enter Amount (₹):", String(serviceAmount || ""));
-          if (amountInput === null) return;
-          serviceAmount = Number(String(amountInput).replace(/,/g, "").trim());
-          if (!Number.isFinite(serviceAmount) || serviceAmount <= 0) { alert("Enter a valid Bill Amount."); return; }
-          billPendingAmount = 0;
-        } else {
-          billPendingAmount = Number(record.billPendingAmount || record.balanceAmount || record.amount || 0);
-        }
+        const amountInput = prompt("Enter Total Service Bill Amount (₹):", String(serviceAmount || ""));
+        if (amountInput === null) return;
+        serviceAmount = Number(String(amountInput).replace(/,/g, "").trim());
+        if (!Number.isFinite(serviceAmount) || serviceAmount <= 0) { alert("Enter a valid Bill Amount."); return; }
+        billPendingAmount = serviceAmount;
       } else if (!confirm("Mark this record as Completed?")) return;
       try {
         const updateData = {
@@ -1061,6 +1052,11 @@ async function render() {
       if (date === null || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { alert("Enter a valid payment date."); return; }
       const method = prompt("Payment Method (UPI / Bank / Cash / Cheque):", "Cash");
       if (method === null || !method.trim()) return;
+      const defaultCollector = String((profile && (profile.name || profile.staffName || profile.displayName)) || (user && user.displayName) || (user && user.email) || "").trim();
+      const collectedBy = prompt("Collected By (Staff Name):", defaultCollector);
+      if (collectedBy === null || !collectedBy.trim()) { alert("Enter the staff name who collected the payment."); return; }
+      const paymentCustomerName = String(record.customerName || record.name || record.customer || "").trim();
+      if (!paymentCustomerName) { alert("Customer name is missing in this Service record. Please edit the Service record and add the customer name."); return; }
       const pending = Number(record.billPendingAmount || record.balanceAmount || 0);
       if (pending > 0 && amount > pending) { alert("Payment cannot exceed the pending bill amount."); return; }
       try {
@@ -1069,12 +1065,15 @@ async function render() {
         const batch = db.batch();
         batch.set(paymentRef, {
           companyId: company,
-          customerName: record.customerName || record.name || record.customer || "",
+          customerName: paymentCustomerName,
           customerId: record.customerId || "",
           projectId: record.projectId || "",
           projectName: record.name || record.projectName || "Service",
           phone: record.phone || "",
           amount, date, method: method.trim(), reference: "",
+          collectedBy: collectedBy.trim(),
+          collectedByUid: user && user.uid || "",
+          collectedByRole: role(),
           sourceType: "service", sourceRecordId: record.id,
           createdAt: firebase.firestore.FieldValue.serverTimestamp(),
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
@@ -1180,7 +1179,7 @@ async function render() {
           <div><b>Total Amount:</b> ₹${totalAmount.toLocaleString("en-IN")}</div>
           <div><b>Total Paid:</b> ₹${paid.toLocaleString("en-IN")}</div>
           <div><b>Balance Payment:</b> ₹${balance.toLocaleString("en-IN")}</div>
-        </div><hr><b>Payment History</b>${payments.length ? payments.map((p,i) => `<div style="padding:9px 0;border-bottom:1px solid #e5e7eb"><b>${i+1}. ₹${Number(p.amount || 0).toLocaleString("en-IN")}</b><div>Date: ${escapeHtml(p.date || "—")}</div><div>Method: ${escapeHtml(p.method || "—")}</div><div>Transaction Reference: ${escapeHtml(p.reference || "—")}</div>${canUpdate("payments") ? `<button type="button" data-payment-edit="${escapeHtml(p.id)}" data-payment-owner="${escapeHtml(customer.id)}" style="margin-top:6px">Edit Payment</button>` : ""} ${canDelete("payments") ? `<button type="button" data-payment-delete="${escapeHtml(p.id)}" data-payment-owner="${escapeHtml(customer.id)}" style="margin-top:6px;margin-left:6px">Delete Payment</button>` : ""}</div>`).join("") : "<p>No payments recorded yet.</p>"}`;
+        </div><hr><b>Payment History</b>${payments.length ? payments.map((p,i) => `<div style="padding:9px 0;border-bottom:1px solid #e5e7eb"><b>${i+1}. ₹${Number(p.amount || 0).toLocaleString("en-IN")}</b><div>Date: ${escapeHtml(p.date || "—")}</div><div>Method: ${escapeHtml(p.method || "—")}</div><div>Collected By: ${escapeHtml(p.collectedBy || "Not recorded")}</div><div>Transaction Reference: ${escapeHtml(p.reference || "—")}</div>${canUpdate("payments") ? `<button type="button" data-payment-edit="${escapeHtml(p.id)}" data-payment-owner="${escapeHtml(customer.id)}" style="margin-top:6px">Edit Payment</button>` : ""} ${canDelete("payments") ? `<button type="button" data-payment-delete="${escapeHtml(p.id)}" data-payment-owner="${escapeHtml(customer.id)}" style="margin-top:6px;margin-left:6px">Delete Payment</button>` : ""}</div>`).join("") : "<p>No payments recorded yet.</p>"}`;
         panel.dataset.loaded = "true";
       } catch (error) {
         content.textContent = err(error);
@@ -1655,29 +1654,40 @@ function yesterdayKey() {
 }
 
 async function getBalanceSummary() {
-  const [projectSnap, paymentSnap] = await Promise.all([
+  const [projectSnap, paymentSnap, customerSnap] = await Promise.all([
     getDashboardSnapshot("projects"),
-    getDashboardSnapshot("payments")
+    getDashboardSnapshot("payments"),
+    getDashboardSnapshot("customers")
   ]);
   const completedProjects = projectSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
     .filter(project => String(project.status || "").trim().toLowerCase() === "completed");
-  const completedIds = new Set(completedProjects.map(project => project.id));
+  const completedServices = customerSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+    .filter(service => String(service.moduleType || "").trim().toLowerCase() === "service" &&
+      String(service.status || "").trim().toLowerCase() === "completed" &&
+      Number(service.billAmount || service.serviceAmount || service.amount || 0) > 0);
   const totals = {};
-  completedProjects.forEach(project => {
-    const name = String(project.customerName || "Unknown customer").trim();
-    if (!totals[name]) totals[name] = { customerName: name, projectAmount: 0, received: 0, balance: 0 };
-    totals[name].projectAmount += Number(project.value || project.amount || 0);
-  });
+  const addBill = (name, amount) => {
+    const key = String(name || "Unknown customer").trim() || "Unknown customer";
+    if (!totals[key]) totals[key] = { customerName: key, projectAmount: 0, received: 0, balance: 0, details: [] };
+    totals[key].projectAmount += Number(amount || 0);
+  };
+  completedProjects.forEach(project => addBill(project.customerName, project.value || project.amount || 0));
+  completedServices.forEach(service => addBill(service.customerName || service.name, service.billAmount || service.serviceAmount || service.amount || 0));
+  const projectIds = new Set(completedProjects.map(project => project.id));
+  const serviceIds = new Set(completedServices.map(service => service.id));
   paymentSnap.docs.forEach(doc => {
-    const payment = doc.data();
-    const linkedToCompletedProject = payment.projectId && completedIds.has(payment.projectId);
-    const legacyCustomerMatch = !payment.projectId && completedProjects.some(project =>
-      String(project.customerName || "").trim().toLowerCase() === String(payment.customerName || "").trim().toLowerCase()
-    );
-    if (!linkedToCompletedProject && !legacyCustomerMatch) return;
-    const name = String(payment.customerName || "Unknown customer").trim();
-    if (!totals[name]) totals[name] = { customerName: name, projectAmount: 0, received: 0, balance: 0 };
-    totals[name].received += Number(payment.amount || 0);
+    const payment = { id: doc.id, ...doc.data() };
+    const linkedProject = payment.projectId && projectIds.has(payment.projectId);
+    const linkedService = payment.sourceType === "service" && payment.sourceRecordId && serviceIds.has(payment.sourceRecordId);
+    const legacyMatch = !payment.projectId && !payment.sourceRecordId &&
+      [...completedProjects, ...completedServices].some(item =>
+        String(item.customerName || item.name || "").trim().toLowerCase() === String(payment.customerName || "").trim().toLowerCase()
+      );
+    if (!linkedProject && !linkedService && !legacyMatch) return;
+    const key = String(payment.customerName || "Unknown customer").trim() || "Unknown customer";
+    if (!totals[key]) totals[key] = { customerName: key, projectAmount: 0, received: 0, balance: 0, details: [] };
+    totals[key].received += Number(payment.amount || 0);
+    totals[key].details.push({ date: payment.date || "", amount: Number(payment.amount || 0), method: payment.method || "", reference: payment.reference || "" });
   });
   return Object.values(totals).map(item => ({
     ...item,
