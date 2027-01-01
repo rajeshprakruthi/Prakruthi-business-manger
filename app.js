@@ -1654,6 +1654,28 @@ function yesterdayKey() {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
 }
 
+let servicePaymentsOnly = false;
+
+async function getServiceOnlyBalance() {
+  const [customerSnap, paymentSnap] = await Promise.all([
+    getDashboardSnapshot("customers"),
+    getDashboardSnapshot("payments")
+  ]);
+  const services = customerSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+    .filter(item => String(item.moduleType || "").trim().toLowerCase() === "service" &&
+      String(item.status || "").trim().toLowerCase() === "completed");
+  const payments = paymentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+    .filter(item => item.sourceType === "service" && item.sourceRecordId);
+  return services.reduce((sum, service) => {
+    const bill = Number(service.billAmount || service.serviceAmount || service.amount || 0);
+    const savedPending = service.billPendingAmount != null ? Number(service.billPendingAmount) :
+      (service.balanceAmount != null ? Number(service.balanceAmount) : bill);
+    const linkedPaid = payments.filter(payment => payment.sourceRecordId === service.id)
+      .reduce((paid, payment) => paid + Number(payment.amount || 0), 0);
+    return sum + Math.max(0, Math.min(bill, savedPending - linkedPaid));
+  }, 0);
+}
+
 async function getBalanceSummary() {
   const [projectSnap, paymentSnap, customerSnap] = await Promise.all([
     getDashboardSnapshot("projects"),
@@ -1934,6 +1956,7 @@ async function load() {
     const snapshot = await query.limit(300).get();
     if (thisLoad !== loadVersion || loadingTab !== tab) return;
     rows = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })).filter(record => {
+      if (loadingTab === "payments" && servicePaymentsOnly && record.sourceType !== "service") return false;
       const type = record.moduleType || (storageCollection(loadingTab) === "customers" ? "customer" : storageCollection(loadingTab) === "quotations" ? "quotation" : loadingTab);
       if (loadingTab === "leads" || loadingTab === "lost") return type === moduleType(loadingTab);
       // Older quotation conversions inherited moduleType:"quotation" from sourceData.
@@ -2178,6 +2201,14 @@ async function load() {
         }
       } catch (e) {
         el(countId).textContent = "–";
+      }
+    }
+    if (el("serviceBalanceAmount")) {
+      try {
+        const serviceBalance = await getServiceOnlyBalance();
+        el("serviceBalanceAmount").textContent = "₹" + serviceBalance.toLocaleString("en-IN");
+      } catch (e) {
+        el("serviceBalanceAmount").textContent = "–";
       }
     }
     if (el("outstanding")) {
@@ -2514,17 +2545,20 @@ document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
   card.style.cursor = "pointer";
   card.setAttribute("role", "button");
   card.setAttribute("tabindex", "0");
-  card.onclick = event => {
-    event.stopPropagation();
+  const openCard = () => {
+    servicePaymentsOnly = card.id === "servicePaymentDetailsCard";
     closeDashboardHistories();
     openModule(card.dataset.openTab, card.dataset.recentOnly === "true");
+  };
+  card.onclick = event => {
+    event.stopPropagation();
+    openCard();
   };
   card.onkeydown = event => {
     if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       event.stopPropagation();
-      closeDashboardHistories();
-      openModule(card.dataset.openTab, card.dataset.recentOnly === "true");
+      openCard();
     }
   };
 });
