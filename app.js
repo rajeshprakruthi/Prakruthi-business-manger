@@ -176,7 +176,7 @@ function updateDashboard() {
     card.hidden = hidden;
     card.style.display = hidden ? "none" : "";
   });
-  document.querySelectorAll(".stat-card:not([data-open-tab])").forEach(card => {
+  document.querySelectorAll(".stat-card:not([data-open-tab]):not(.admin-category-card)").forEach(card => {
     const adminGeneralIds = ["outstanding", "orders", "payments", "lost", "staffManagementCard"];
     const hideForStaff = role() === "staff" && card.id !== "staffAccountsCard";
     const hideForAdmin = isAdmin() && (adminDashboardView !== "general" || !adminGeneralIds.includes(card.id));
