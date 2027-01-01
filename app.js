@@ -611,11 +611,6 @@ async function render() {
           : (record.addedDate || record.createdDate || record.date || ""))
       : (tab === "siteVisits" ? (record.visitDate || "") : (tab === "quotations" ? (record.status || "") : (record.status || record.email || record.date || "")));
     const secondary = escapeHtml(secondaryValue);
-    const completedServiceBill = tab === "completedService" ? (() => {
-      const bill = Number(record.billAmount || record.serviceAmount || record.amount || 0);
-      const balance = Number(record.billPendingAmount != null ? record.billPendingAmount : (record.balanceAmount != null ? record.balanceAmount : bill));
-      return `<span style="display:inline-block;margin-left:12px;font-size:13px;color:#334155"><b>Amount:</b> ₹${bill.toLocaleString("en-IN")} <span style="margin-left:10px"><b>Balance:</b> ₹${Math.max(0,balance).toLocaleString("en-IN")}</span></span>`;
-    })() : "";
     const photo = record.sitePhotoData ? `<div style="margin-top:8px"><img src="${record.sitePhotoData}" alt="Site photo" style="max-width:180px;max-height:130px;object-fit:cover;border-radius:8px"></div>` : "";
     const locationLink = record.location ? `<div style="margin-top:7px"><a href="${escapeHtml(/^https?:\/\//i.test(record.location) ? record.location : `https://www.google.com/maps?q=${encodeURIComponent(record.location)}`)}" target="_blank" rel="noopener">📍 View customer location</a></div>` : "";
     const quotationPdfLink = tab === "quotations" && record.quotationPdfLink ? `<div style="margin-top:7px"><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View / Download Quotation PDF</a></div>` : "";
@@ -679,8 +674,7 @@ async function render() {
     const details = (["siteVisits", "followups", "customers", "projects", "completedProjects", "completedService", "quotations", "service", "installations", "orders", "priceList", "leads", "lost"].includes(tab))
       ? `<div data-details-for="${escapeHtml(record.id)}" hidden style="margin-top:7px">${fullDetails}${locationLink}${photo}${quotationPdfLink}</div>`
       : `${locationLink}${photo}${quotationPdfLink}`;
-    const completedServiceMeta = tab === "completedService" ? "" : `${addressLine}<small style="display:inline-block;margin-top:3px;white-space:nowrap;color:#64748b">${secondary}</small>`;
-    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:column;align-items:flex-start;gap:0"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button>${completedServiceBill}${completedServiceMeta}</div>${details}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${completeButton} ${completedServiceActions} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton} ${siteVisitButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}${siteVisitForm}${siteVisitStatusForm}</div>`;
+    return `<div class="record" style="margin-bottom:18px;padding:10px 0 8px;border-bottom:1px solid #e5e7eb"><div class="record-info" style="display:flex;flex-direction:column;align-items:flex-start;gap:0"><button type="button" class="record-title" data-toggle-actions="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;text-align:left;font-weight:700;cursor:pointer;color:inherit">${title}</button>${addressLine}<small style="display:inline-block;margin-top:3px;white-space:nowrap;color:#64748b">${secondary}</small></div>${details}<div class="record-actions" data-actions-for="${escapeHtml(record.id)}" hidden style="margin-top:7px;display:flex;gap:6px;flex-wrap:wrap">${editButton} ${deleteButton} ${paymentButton} ${paymentDetailsButton} ${statusButton} ${completeButton} ${completedServiceActions} ${nextFollowupButton} ${quoteButton} ${lostButton} ${convertButton} ${clearButton} ${siteVisitButton}</div>${paymentForm}${paymentDetailsPanel}${statusForm}${nextFollowupForm}${siteVisitForm}${siteVisitStatusForm}</div>`;
   }).join("") || (tab === "payments" ? '<div class="empty">No payment records yet.</div>' : '<div class="empty">No records yet.</div>');
 
   if (tab === "payments") {
@@ -694,6 +688,38 @@ async function render() {
       const projects = projectSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       const payments = paymentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       const norm = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (servicePaymentsOnly) {
+        const customerSnap = await getDashboardSnapshot("customers");
+        const services = customerSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+          .filter(service => String(service.moduleType || "").trim().toLowerCase() === "service" &&
+            String(service.status || "").trim().toLowerCase() === "completed");
+        const serviceGroups = services.map((service, index) => {
+          const bill = Number(service.billAmount || service.serviceAmount || service.amount || 0);
+          const servicePayments = payments.filter(payment =>
+            payment.sourceType === "service" && payment.sourceRecordId === service.id
+          ).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+          const paid = servicePayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+          const savedBalance = service.billPendingAmount != null ? Number(service.billPendingAmount) :
+            (service.balanceAmount != null ? Number(service.balanceAmount) : Math.max(0, bill - paid));
+          return { service, bill, paid, balance: Math.max(0, savedBalance), servicePayments,
+            rowId: `service-payment-${index}` };
+        }).filter(item => item.bill > 0 || item.servicePayments.length > 0);
+        if (!panel) return;
+        panel.innerHTML = '<h3>Service Payment Details</h3>' + (serviceGroups.length ? serviceGroups.map(item =>
+          `<div class="record" style="display:block;border-bottom:1px solid #e5e7eb;padding:10px 0">
+            <b>${escapeHtml(item.service.customerName || item.service.name || "Unknown customer")}</b>
+            <div style="font-size:13px;margin-top:5px">Bill Amount: ₹${item.bill.toLocaleString("en-IN")} · Paid: ₹${item.paid.toLocaleString("en-IN")} · Balance: ₹${item.balance.toLocaleString("en-IN")}</div>
+            ${item.servicePayments.length ? item.servicePayments.map(payment =>
+              `<div style="display:flex;flex-wrap:wrap;gap:12px;padding:7px 0;border-top:1px solid #e5e7eb;margin-top:7px;font-size:13px">
+                <span>Amount: ₹${Number(payment.amount || 0).toLocaleString("en-IN")}</span>
+                <span>Date: ${escapeHtml(payment.date || "—")}</span>
+                <span>Method: ${escapeHtml(payment.method || "—")}</span>
+                <span>Collected By: ${escapeHtml(payment.collectedBy || "—")}</span>
+                ${payment.reference ? `<span>Reference: ${escapeHtml(payment.reference)}</span>` : ""}
+              </div>`).join("") : '<small style="display:block;margin-top:7px">No service payments recorded yet.</small>'}
+          </div>`).join("") : '<p>No service payment records yet.</p>');
+        return;
+      }
       const groups = new Map();
       projects.forEach(project => {
         const customerName = String(project.customerName || project.name || project.projectName || "Unknown customer").trim();
