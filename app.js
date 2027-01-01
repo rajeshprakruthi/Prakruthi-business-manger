@@ -106,7 +106,9 @@ function role() {
 function isAdmin() { return role() === "admin"; }
 function isManager() { return isAdmin() || role() === "manager"; }
 function isServiceStaff() { return role() === "staff" && String((profile && profile.department) || "").trim().toLowerCase() === "service"; }
+function isMarketingStaff() { return role() === "staff" && String((profile && profile.department) || "").trim().toLowerCase() === "marketing"; }
 function canRead(c) {
+  if (isMarketingStaff()) return ["leads", "customers", "followups", "quotations"].includes(c);
   if (isServiceStaff()) return ["projects", "service", "completedService", "installations", "followups"].includes(c);
   if (c === "siteVisits") return isManager() || role() === "staff";
   return isManager() || (role() === "staff" && ["customers", "followups", "projects", "leads", "lost", "quotations", "service", "installations", "orders", "priceList", "completedService", "completedProjects"].includes(c));
@@ -154,7 +156,8 @@ function updateDashboard() {
     const key = card.dataset.openTab;
     const staffCardAllowed = (key === "followups" && card.dataset.recentOnly === "true") ||
       key === "service" || key === "installations";
-    const hideForStaff = role() === "staff" && !staffCardAllowed;
+    const marketingCardAllowed = key === "followups" || key === "leads" || key === "customers" || key === "quotations";
+    const hideForStaff = role() === "staff" && !(isMarketingStaff() ? marketingCardAllowed : staffCardAllowed);
     card.hidden = hideForStaff;
     card.style.display = hideForStaff ? "none" : "";
   });
@@ -166,13 +169,15 @@ function updateDashboard() {
   if (role() === "staff") {
     document.querySelectorAll("#dashboard .stat-card").forEach(card => {
       const key = card.dataset.openTab || "";
-      const allowed = (key === "followups" && card.dataset.recentOnly === "true") ||
-        key === "service" || key === "installations" || card.id === "staffAccountsCard";
+      const allowed = isMarketingStaff()
+        ? (key === "followups" || key === "leads" || key === "customers" || key === "quotations")
+        : ((key === "followups" && card.dataset.recentOnly === "true") ||
+          key === "service" || key === "installations" || card.id === "staffAccountsCard");
       card.hidden = !allowed;
       card.style.display = allowed ? "" : "none";
     });
   }
-  if (staffAccountsCard && role() === "staff") {
+  if (staffAccountsCard && role() === "staff" && !isMarketingStaff()) {
     staffAccountsCard.hidden = false;
     staffAccountsCard.style.display = "";
   }
@@ -558,6 +563,10 @@ async function render() {
             const allowedServiceFollowup = ["service", "completedservice", "installation", "installations", "new installation"].includes(sourceType) ||
               /service|installation/i.test(String(record.service || record.interestedService || record.notes || ""));
             if (!allowedServiceFollowup) return false;
+          }
+          if (isMarketingStaff()) {
+            const sourceType = String(record.sourceModuleType || record.moduleType || "").trim().toLowerCase();
+            if (!["lead", "customer", "quotation", "followup", "followups"].includes(sourceType)) return false;
           }
           const followupStatus = String(record.followupStatus || "").trim().toLowerCase();
           const recordStatus = String(record.status || "").trim().toLowerCase();
