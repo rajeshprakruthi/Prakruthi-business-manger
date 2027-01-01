@@ -163,8 +163,9 @@ function updateDashboard() {
     const generalGroup = ["leads", "customers", "siteVisits", "projects", "completedProjects", "quotations", "payments", "orders", "lost"].includes(key);
     const isTodayFollowups = key === "followups" && card.dataset.recentOnly === "true";
     const isFollowupCustomers = key === "followups" && card.dataset.recentOnly !== "true";
+    const servicePaymentCard = card.id === "serviceBalanceCard" || card.id === "servicePaymentDetailsCard";
     const adminAllowed = adminDashboardView === "service"
-      ? serviceGroup || isTodayFollowups
+      ? serviceGroup || isTodayFollowups || servicePaymentCard
       : adminDashboardView === "general"
         ? generalGroup || isTodayFollowups || isFollowupCustomers
         : false;
@@ -1670,9 +1671,9 @@ async function getServiceOnlyBalance() {
     const bill = Number(service.billAmount || service.serviceAmount || service.amount || 0);
     const savedPending = service.billPendingAmount != null ? Number(service.billPendingAmount) :
       (service.balanceAmount != null ? Number(service.balanceAmount) : bill);
-    const linkedPaid = payments.filter(payment => payment.sourceRecordId === service.id)
-      .reduce((paid, payment) => paid + Number(payment.amount || 0), 0);
-    return sum + Math.max(0, Math.min(bill, savedPending - linkedPaid));
+    // The payment handler already reduces billPendingAmount in the Service record.
+    // Use that saved pending value directly; subtracting payment documents again double-counts collections.
+    return sum + Math.max(0, Math.min(bill, savedPending));
   }, 0);
 }
 
