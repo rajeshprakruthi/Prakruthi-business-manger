@@ -69,3 +69,9 @@ body.staff-dashboard #dashboard .stat-card[data-open-tab="followups"]:not([data-
 }
 
 .forgot-password{display:block;margin:10px 0 0;padding:0;border:0;background:transparent;color:#c9a45c;text-decoration:underline;cursor:pointer;font:inherit}
+
+/* Admin dashboard: two top-level work categories */
+.admin-category-card { text-align:left; min-height:125px; cursor:pointer; display:flex; flex-direction:column; justify-content:center; gap:9px; color:#102747 !important; }
+.admin-category-card span { color:#102747; font-size:22px; font-weight:700; }
+.admin-category-card small { color:#718096; font-size:13px; }
+#adminDashboardBackWrap { margin:12px 0 4px; }

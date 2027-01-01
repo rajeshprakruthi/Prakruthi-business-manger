@@ -5,6 +5,11 @@
 <main><section id="login" class="login"><div class="card"><p class="gold">PRAKRUTHI WORKSPACE</p><h1>Business, organised.</h1><p>Sign in with your Firebase Authentication account.</p><form id="loginform"><label>Staff Name / Admin Email<input id="email" type="text" autocomplete="username" required placeholder="Staff name or admin email"></label><label>Password<input id="password" type="password" required></label><button class="primary" type="submit">Sign in</button><button id="adminForgotPassword" type="button" class="forgot-password">Forgot Admin Password?</button><p id="loginmsg" role="status" aria-live="polite"></p></form><small>Staff sign in with their name and password. Admin can continue using the existing email and password.</small></div></section>
 <section id="dashboard" hidden><p class="gold">PRAKRUTHI WORKSPACE</p><h1>Dashboard</h1><p class="muted">Customers, follow-ups, projects and payments in one place.</p>
 
+<div id="adminDashboardCategories" class="stats admin-dashboard-categories" hidden>
+  <button type="button" class="stat-card admin-category-card" id="adminServiceCategory"><span>Service</span><small>Today's Follow-ups, Service, Completed Service and New Installation</small></button>
+  <button type="button" class="stat-card admin-category-card" id="adminGeneralCategory"><span>General Operations</span><small>Today's Follow-ups, New Leads, Follow-ups, Customers, Quotations, Site Visit, Active Projects, Completed Projects, Total Balance Payment, Order, Payments, Lost and Staff Management</small></button>
+</div>
+<div id="adminDashboardBackWrap" hidden><button type="button" id="adminDashboardBack">← Back to Dashboard</button></div>
 <div class="stats">
   <div class="stat-card" data-open-tab="followups" data-recent-only="true">Today's Follow-ups<strong id="followups">0</strong></div>
   <div class="stat-card" data-open-tab="leads">New Leads<strong id="newLeads">0</strong></div>

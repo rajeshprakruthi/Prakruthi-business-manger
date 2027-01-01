@@ -33,7 +33,7 @@ const defs = {
 defs.completedProjects = { ...defs.projects, title: "Completed Projects", hint: "Completed projects with full customer and project details" };
 defs.completedService = { ...defs.service, title: "Completed Service", hint: "Completed service records" };
 
-let tab = "customers", user = null, profile = null, rows = [], recentFollowupsOnly = false, loadVersion = 0;
+let tab = "customers", user = null, profile = null, rows = [], recentFollowupsOnly = false, loadVersion = 0, adminDashboardView = "home";
 const el = id => document.getElementById(id);
 const storageCollection = key => ({ leads: "customers", lost: "customers", service: "customers", installations: "customers", orders: "customers", completedService: "customers", completedProjects: "projects", priceList: "quotations" }[key] || key);
 const moduleType = key => ({ leads: "lead", customers: "customer", quotations: "quotation", service: "service", installations: "installation", orders: "order", priceList: "priceList", lost: "lost", completedService: "service", completedProjects: "projects" }[key] || key);
@@ -152,19 +152,37 @@ function updateDashboard() {
   const myProfileCard = el("myProfileCard");
   if (myProfileCard) myProfileCard.hidden = !(role() === "staff" || role() === "manager");
   if (staffAccountsCard) staffAccountsCard.hidden = !(isAdmin() || role() === "staff" || role() === "manager");
+  const adminCategories = el("adminDashboardCategories");
+  const adminBackWrap = el("adminDashboardBackWrap");
+  if (adminCategories) adminCategories.hidden = !isAdmin() || adminDashboardView !== "home";
+  if (adminBackWrap) adminBackWrap.hidden = !isAdmin() || adminDashboardView === "home";
   document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
     const key = card.dataset.openTab;
-    const staffCardAllowed = (key === "followups" && card.dataset.recentOnly === "true") ||
-      key === "service" || key === "installations";
+    const serviceGroup = ["service", "completedService", "installations"].includes(key);
+    const generalGroup = ["leads", "customers", "siteVisits", "projects", "completedProjects", "quotations", "payments", "orders", "lost"].includes(key);
+    const isTodayFollowups = key === "followups" && card.dataset.recentOnly === "true";
+    const isFollowupCustomers = key === "followups" && card.dataset.recentOnly !== "true";
+    const adminAllowed = adminDashboardView === "service"
+      ? serviceGroup || isTodayFollowups
+      : adminDashboardView === "general"
+        ? generalGroup || isTodayFollowups || isFollowupCustomers
+        : false;
+    const staffCardAllowed = isTodayFollowups || key === "service" || key === "installations";
     const marketingCardAllowed = key === "followups" || key === "leads" || key === "customers" || key === "quotations";
     const hideForStaff = role() === "staff" && !(isMarketingStaff() ? marketingCardAllowed : staffCardAllowed);
-    card.hidden = hideForStaff;
-    card.style.display = hideForStaff ? "none" : "";
+    const hideForAdminHome = isAdmin() && adminDashboardView === "home";
+    const hideForAdminGroup = isAdmin() && adminDashboardView !== "home" && !adminAllowed;
+    const hidden = hideForStaff || hideForAdminHome || hideForAdminGroup;
+    card.hidden = hidden;
+    card.style.display = hidden ? "none" : "";
   });
   document.querySelectorAll(".stat-card:not([data-open-tab])").forEach(card => {
+    const adminGeneralIds = ["outstanding", "orders", "payments", "lost", "staffManagementCard"];
     const hideForStaff = role() === "staff" && card.id !== "staffAccountsCard";
-    card.hidden = hideForStaff;
-    card.style.display = hideForStaff ? "none" : "";
+    const hideForAdmin = isAdmin() && (adminDashboardView !== "general" || !adminGeneralIds.includes(card.id));
+    const hidden = hideForStaff || hideForAdmin;
+    card.hidden = hidden;
+    card.style.display = hidden ? "none" : "";
   });
   if (role() === "staff") {
     document.querySelectorAll("#dashboard .stat-card").forEach(card => {
@@ -2450,6 +2468,25 @@ document.addEventListener("click", hideHistoryAfterNavigation, true);
 document.querySelectorAll("nav button[data-tab]").forEach(button => {
   button.addEventListener("click", () => closeDashboardHistories());
 });
+
+const adminServiceCategory = el("adminServiceCategory");
+const adminGeneralCategory = el("adminGeneralCategory");
+const adminDashboardBack = el("adminDashboardBack");
+if (adminServiceCategory) adminServiceCategory.onclick = () => {
+  if (!isAdmin()) return;
+  adminDashboardView = "service";
+  updateDashboard();
+};
+if (adminGeneralCategory) adminGeneralCategory.onclick = () => {
+  if (!isAdmin()) return;
+  adminDashboardView = "general";
+  updateDashboard();
+};
+if (adminDashboardBack) adminDashboardBack.onclick = () => {
+  if (!isAdmin()) return;
+  adminDashboardView = "home";
+  updateDashboard();
+};
 
 document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
   card.style.cursor = "pointer";
