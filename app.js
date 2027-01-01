@@ -688,36 +688,36 @@ async function render() {
       const projects = projectSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       const payments = paymentSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
       const norm = value => String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const serviceCustomerSnap = await getDashboardSnapshot("customers");
+      const serviceRecords = serviceCustomerSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+        .filter(service => String(service.moduleType || "").trim().toLowerCase() === "service" &&
+          String(service.status || "").trim().toLowerCase() === "completed");
+      const servicePaymentRows = serviceRecords.map(service => {
+        const bill = Number(service.billAmount || service.serviceAmount || service.amount || 0);
+        const matchedPayments = payments.filter(payment =>
+          payment.sourceType === "service" && payment.sourceRecordId === service.id
+        ).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+        const paid = matchedPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+        const balance = Math.max(0, service.billPendingAmount != null ? Number(service.billPendingAmount) :
+          (service.balanceAmount != null ? Number(service.balanceAmount) : bill - paid));
+        return { service, bill, paid, balance, matchedPayments };
+      }).filter(item => item.bill > 0 || item.matchedPayments.length > 0);
+      const serviceDetailsHtml = '<h3>Service Payment Details</h3>' + (servicePaymentRows.length ? servicePaymentRows.map(item =>
+        `<div class="record" style="display:block;border-bottom:1px solid #e5e7eb;padding:10px 0">
+          <b>${escapeHtml(item.service.customerName || item.service.name || "Unknown customer")}</b>
+          <div style="font-size:13px;margin-top:5px">Bill Amount: ₹${item.bill.toLocaleString("en-IN")} · Paid: ₹${item.paid.toLocaleString("en-IN")} · Balance: ₹${item.balance.toLocaleString("en-IN")}</div>
+          ${item.matchedPayments.length ? item.matchedPayments.map(payment =>
+            `<div style="display:flex;flex-wrap:wrap;gap:12px;padding:7px 0;border-top:1px solid #e5e7eb;margin-top:7px;font-size:13px">
+              <span>Amount: ₹${Number(payment.amount || 0).toLocaleString("en-IN")}</span>
+              <span>Date: ${escapeHtml(payment.date || "—")}</span>
+              <span>Method: ${escapeHtml(payment.method || "—")}</span>
+              <span>Collected By: ${escapeHtml(payment.collectedBy || "—")}</span>
+              ${payment.reference ? `<span>Reference: ${escapeHtml(payment.reference)}</span>` : ""}
+            </div>`).join("") : '<small style="display:block;margin-top:7px">No service payment recorded yet.</small>'}
+        </div>`).join("") : '<p>No completed service bills yet.</p>');
       if (servicePaymentsOnly) {
-        const customerSnap = await getDashboardSnapshot("customers");
-        const services = customerSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-          .filter(service => String(service.moduleType || "").trim().toLowerCase() === "service" &&
-            String(service.status || "").trim().toLowerCase() === "completed");
-        const serviceGroups = services.map((service, index) => {
-          const bill = Number(service.billAmount || service.serviceAmount || service.amount || 0);
-          const servicePayments = payments.filter(payment =>
-            payment.sourceType === "service" && payment.sourceRecordId === service.id
-          ).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
-          const paid = servicePayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-          const savedBalance = service.billPendingAmount != null ? Number(service.billPendingAmount) :
-            (service.balanceAmount != null ? Number(service.balanceAmount) : Math.max(0, bill - paid));
-          return { service, bill, paid, balance: Math.max(0, savedBalance), servicePayments,
-            rowId: `service-payment-${index}` };
-        }).filter(item => item.bill > 0 || item.servicePayments.length > 0);
         if (!panel) return;
-        panel.innerHTML = '<h3>Service Payment Details</h3>' + (serviceGroups.length ? serviceGroups.map(item =>
-          `<div class="record" style="display:block;border-bottom:1px solid #e5e7eb;padding:10px 0">
-            <b>${escapeHtml(item.service.customerName || item.service.name || "Unknown customer")}</b>
-            <div style="font-size:13px;margin-top:5px">Bill Amount: ₹${item.bill.toLocaleString("en-IN")} · Paid: ₹${item.paid.toLocaleString("en-IN")} · Balance: ₹${item.balance.toLocaleString("en-IN")}</div>
-            ${item.servicePayments.length ? item.servicePayments.map(payment =>
-              `<div style="display:flex;flex-wrap:wrap;gap:12px;padding:7px 0;border-top:1px solid #e5e7eb;margin-top:7px;font-size:13px">
-                <span>Amount: ₹${Number(payment.amount || 0).toLocaleString("en-IN")}</span>
-                <span>Date: ${escapeHtml(payment.date || "—")}</span>
-                <span>Method: ${escapeHtml(payment.method || "—")}</span>
-                <span>Collected By: ${escapeHtml(payment.collectedBy || "—")}</span>
-                ${payment.reference ? `<span>Reference: ${escapeHtml(payment.reference)}</span>` : ""}
-              </div>`).join("") : '<small style="display:block;margin-top:7px">No service payments recorded yet.</small>'}
-          </div>`).join("") : '<p>No service payment records yet.</p>');
+        panel.innerHTML = serviceDetailsHtml;
         return;
       }
       const groups = new Map();
@@ -827,6 +827,7 @@ async function render() {
           else alert(err(error));
         } finally { submit.disabled = false; }
       });
+      panel.innerHTML += serviceDetailsHtml;
     } catch (error) {
       if (panel) panel.innerHTML = '<h3>Customer-wise Payment Summary</h3><p>' + escapeHtml(err(error)) + '</p>';
     }
