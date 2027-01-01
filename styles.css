@@ -103,3 +103,8 @@ body.staff-dashboard #dashboard .stat-card[data-open-tab="followups"]:not([data-
 #adminGeneralCategory.admin-category-card small {
   color: #164b2d !important;
 }
+
+/* Service module only: hide Cancel and Save Record action row */
+body.service-module-active #recordform .actions {
+  display: none !important;
+}
