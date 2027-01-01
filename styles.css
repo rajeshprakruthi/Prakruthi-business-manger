@@ -89,3 +89,17 @@ body.staff-dashboard #dashboard .stat-card[data-open-tab="followups"]:not([data-
 #adminGeneralCategory.admin-category-card small {
   color: #ffffff !important;
 }
+
+/* Light green background only for Admin Service and General Operations */
+#adminServiceCategory.admin-category-card,
+#adminGeneralCategory.admin-category-card {
+  background: linear-gradient(135deg, #b8e6c8 0%, #91d5aa 100%) !important;
+  border: 1px solid #7cc99a !important;
+  color: #164b2d !important;
+}
+#adminServiceCategory.admin-category-card span,
+#adminGeneralCategory.admin-category-card span,
+#adminServiceCategory.admin-category-card small,
+#adminGeneralCategory.admin-category-card small {
+  color: #164b2d !important;
+}
