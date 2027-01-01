@@ -2240,8 +2240,14 @@ async function load() {
       try {
         const serviceBalance = await getServiceOnlyBalance();
         el("serviceBalanceAmount").textContent = "₹" + serviceBalance.toLocaleString("en-IN");
+        if (el("servicePaymentDetailsBalance")) {
+          el("servicePaymentDetailsBalance").textContent = "₹" + serviceBalance.toLocaleString("en-IN");
+        }
       } catch (e) {
         el("serviceBalanceAmount").textContent = "–";
+        if (el("servicePaymentDetailsBalance")) {
+          el("servicePaymentDetailsBalance").textContent = "–";
+        }
       }
     }
     if (el("outstanding")) {
