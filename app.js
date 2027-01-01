@@ -702,22 +702,33 @@ async function render() {
           (service.balanceAmount != null ? Number(service.balanceAmount) : bill - paid));
         return { service, bill, paid, balance, matchedPayments };
       }).filter(item => item.bill > 0 || item.matchedPayments.length > 0);
-      const serviceDetailsHtml = '<h3>Service Payment Details</h3>' + (servicePaymentRows.length ? servicePaymentRows.map(item =>
+      const serviceDetailsHtml = '<h3>Service Payment Details</h3>' + (servicePaymentRows.filter(item => item.balance > 0).length ? servicePaymentRows.filter(item => item.balance > 0).map((item, index) =>
         `<div class="record" style="display:block;border-bottom:1px solid #e5e7eb;padding:10px 0">
-          <b>${escapeHtml(item.service.customerName || item.service.name || "Unknown customer")}</b>
-          <div style="font-size:13px;margin-top:5px">Bill Amount: ₹${item.bill.toLocaleString("en-IN")} · Paid: ₹${item.paid.toLocaleString("en-IN")} · Balance: ₹${item.balance.toLocaleString("en-IN")}</div>
-          ${item.matchedPayments.length ? item.matchedPayments.map(payment =>
-            `<div style="display:flex;flex-wrap:wrap;gap:12px;padding:7px 0;border-top:1px solid #e5e7eb;margin-top:7px;font-size:13px">
-              <span>Amount: ₹${Number(payment.amount || 0).toLocaleString("en-IN")}</span>
-              <span>Date: ${escapeHtml(payment.date || "—")}</span>
-              <span>Method: ${escapeHtml(payment.method || "—")}</span>
-              <span>Collected By: ${escapeHtml(payment.collectedBy || "—")}</span>
-              ${payment.reference ? `<span>Reference: ${escapeHtml(payment.reference)}</span>` : ""}
-            </div>`).join("") : '<small style="display:block;margin-top:7px">No service payment recorded yet.</small>'}
-        </div>`).join("") : '<p>No completed service bills yet.</p>');
+          <button type="button" data-service-payment-toggle="service-due-${index}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;border:0;background:transparent;padding:6px 0;text-align:left;cursor:pointer;color:inherit">
+            <b>${escapeHtml(item.service.customerName || item.service.name || "Unknown customer")}</b>
+            <b>Balance: ₹${item.balance.toLocaleString("en-IN")}</b>
+          </button>
+          <div data-service-payment-details="service-due-${index}" hidden style="padding:10px;margin-top:6px;border-left:3px solid #d6b85a;background:#f8fafc;border-radius:6px">
+            <div style="font-size:13px;margin-bottom:8px">Bill Amount: ₹${item.bill.toLocaleString("en-IN")} · Paid: ₹${item.paid.toLocaleString("en-IN")} · Balance: ₹${item.balance.toLocaleString("en-IN")}</div>
+            ${item.matchedPayments.length ? item.matchedPayments.map(payment =>
+              `<div style="display:flex;flex-wrap:wrap;gap:12px;padding:7px 0;border-top:1px solid #e5e7eb;margin-top:7px;font-size:13px">
+                <span>Amount: ₹${Number(payment.amount || 0).toLocaleString("en-IN")}</span>
+                <span>Date: ${escapeHtml(payment.date || "—")}</span>
+                <span>Method: ${escapeHtml(payment.method || "—")}</span>
+                <span>Collected By: ${escapeHtml(payment.collectedBy || "—")}</span>
+                ${payment.reference ? `<span>Reference: ${escapeHtml(payment.reference)}</span>` : ""}
+              </div>`).join("") : '<small>No service payments recorded yet.</small>'}
+          </div>
+        </div>`).join("") : '<p>No service balance pending.</p>');
       if (servicePaymentsOnly) {
         if (!panel) return;
         panel.innerHTML = serviceDetailsHtml;
+        panel.addEventListener("click", event => {
+          const button = event.target.closest("[data-service-payment-toggle]");
+          if (!button) return;
+          const details = panel.querySelector(`[data-service-payment-details="${button.dataset.servicePaymentToggle}"]`);
+          if (details) details.hidden = !details.hidden;
+        });
         return;
       }
       const groups = new Map();
@@ -761,6 +772,12 @@ async function render() {
         }).join("") || '<p>No project records. Payment history is shown below.</p>'}</div></div>`
       ).join("") : "<p>No customer payment records yet.</p>");
       panel.addEventListener("click", event => {
+        const serviceButton = event.target.closest("[data-service-payment-toggle]");
+        if (serviceButton) {
+          const serviceDetails = panel.querySelector(`[data-service-payment-details="${serviceButton.dataset.servicePaymentToggle}"]`);
+          if (serviceDetails) serviceDetails.hidden = !serviceDetails.hidden;
+          return;
+        }
         const customerButton = event.target.closest("[data-customer-payment-toggle]");
         if (customerButton) {
           const details = panel.querySelector(`[data-customer-payment-details="${customerButton.dataset.customerPaymentToggle}"]`);
