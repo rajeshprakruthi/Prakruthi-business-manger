@@ -75,3 +75,17 @@ body.staff-dashboard #dashboard .stat-card[data-open-tab="followups"]:not([data-
 .admin-category-card span { color:#102747; font-size:22px; font-weight:700; }
 .admin-category-card small { color:#718096; font-size:13px; }
 #adminDashboardBackWrap { margin:12px 0 4px; }
+
+/* Green background only for the two Admin dashboard category buttons */
+#adminServiceCategory.admin-category-card,
+#adminGeneralCategory.admin-category-card {
+  background: linear-gradient(135deg, #16834a 0%, #0f6b3b 100%) !important;
+  border: 1px solid #2a9b60 !important;
+  color: #ffffff !important;
+}
+#adminServiceCategory.admin-category-card span,
+#adminGeneralCategory.admin-category-card span,
+#adminServiceCategory.admin-category-card small,
+#adminGeneralCategory.admin-category-card small {
+  color: #ffffff !important;
+}
