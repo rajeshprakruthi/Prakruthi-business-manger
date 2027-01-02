@@ -660,14 +660,14 @@ async function render() {
         ${tab !== "completedService" && (record.service || record.interestedService) ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
         ${record.enquiryDate ? `<div><b>Enquiry Date:</b> ${escapeHtml(record.enquiryDate)}</div>` : ""}
         ${tab !== "completedService" && (record.address || record.siteAddress || record.serviceAddress) ? `<div><b>Address:</b> ${escapeHtml(record.address || record.siteAddress || record.serviceAddress)}</div>` : ""}
-        ${tab !== "completedService" && record.segment ? `<div><b>Segment:</b> ${escapeHtml(record.segment)}</div>` : ""}
+        ${tab === "followups" ? `<div><b>Segment:</b> ${escapeHtml(record.segment || record.service || record.interestedService || "—")}</div>` : (tab !== "completedService" && record.segment ? `<div><b>Segment:</b> ${escapeHtml(record.segment)}</div>` : "")}
         ${tab !== "completedService" && record.amount != null ? `<div><b>Amount:</b> ₹${Number(record.amount || 0).toLocaleString("en-IN")}</div>` : ""}
 
         ${record.company ? `<div><b>Company:</b> ${escapeHtml(record.company)}</div>` : ""}
         ${record.locationLink ? `<div><a href="${escapeHtml(record.locationLink)}" target="_blank" rel="noopener">📍 Company Location</a></div>` : ""}
-        ${tab !== "completedService" && (record.dueDate || record.nextFollowUpDate) ? `<div><b>Next Follow-up Date:</b> ${escapeHtml(record.dueDate || record.nextFollowUpDate)}</div>` : ""}
+        ${tab !== "completedService" && tab !== "followups" && (record.dueDate || record.nextFollowUpDate) ? `<div><b>Next Follow-up Date:</b> ${escapeHtml(record.dueDate || record.nextFollowUpDate)}</div>` : ""}
         ${tab !== "completedService" && record.reminder ? `<div><b>Reminder:</b> ${escapeHtml(record.reminder)}</div>` : ""}
-        ${tab !== "completedService" && (record.status || record.followupStatus) ? `<div><b>Follow-up Status:</b> ${escapeHtml(record.followupStatus || record.status)}</div>` : ""}
+        ${tab !== "completedService" && tab !== "followups" && (record.status || record.followupStatus) ? `<div><b>Follow-up Status:</b> ${escapeHtml(record.followupStatus || record.status)}</div>` : ""}
         ${tab !== "completedService" && (record.followupRemarks || record.notes || record.remarks) ? `<div><b>Remarks:</b> ${escapeHtml(record.followupRemarks || record.notes || record.remarks)}</div>` : ""}
         ${tab !== "completedService" && record.quotationType ? `<div><b>Quotation Category:</b> ${escapeHtml(record.quotationType)}</div>` : ""}
         ${tab !== "completedService" && record.quotationNo ? `<div><b>Quotation No:</b> ${escapeHtml(record.quotationNo)}</div>` : ""}
