@@ -163,7 +163,7 @@ function updateDashboard() {
     const generalGroup = ["leads", "customers", "siteVisits", "projects", "completedProjects", "quotations", "payments", "orders", "lost"].includes(key);
     const isTodayFollowups = key === "followups" && card.dataset.recentOnly === "true";
     const isFollowupCustomers = key === "followups" && card.dataset.recentOnly !== "true";
-    const servicePaymentCard = card.id === "serviceBalanceCard" || card.id === "servicePaymentDetailsCard" || card.id === "serviceTotalCollectionCard";
+    const servicePaymentCard = card.id === "serviceBalanceCard" || card.id === "serviceTotalCollectionCard";
     const adminAllowed = adminDashboardView === "service"
       ? serviceGroup || isTodayFollowups || servicePaymentCard
       : adminDashboardView === "general"
@@ -605,11 +605,11 @@ async function render() {
   records.innerHTML = displayRows.map(record => {
     const titleKey = tab === "quotations" ? "customerName" : (["projects", "completedProjects"].includes(tab) ? "customerName" : fields[0][0]);
     const title = escapeHtml(record[titleKey] || (["projects", "completedProjects"].includes(tab) ? (record.name || record.projectName) : (tab === "quotations" ? record.quotationNo : record.customerName)) || "Untitled");
-    const secondaryValue = (tab === "followups" || tab === "customers")
+    const secondaryValue = tab === "completedService" ? "" : ((tab === "followups" || tab === "customers")
       ? (record.createdAt && typeof record.createdAt.toDate === "function"
           ? record.createdAt.toDate().toLocaleDateString("en-CA")
           : (record.addedDate || record.createdDate || record.date || ""))
-      : (tab === "siteVisits" ? (record.visitDate || "") : (tab === "quotations" ? (record.status || "") : (record.status || record.email || record.date || "")));
+      : (tab === "siteVisits" ? (record.visitDate || "") : (tab === "quotations" ? (record.status || "") : (record.status || record.email || record.date || ""))));
     const secondary = escapeHtml(secondaryValue);
     const photo = record.sitePhotoData ? `<div style="margin-top:8px"><img src="${record.sitePhotoData}" alt="Site photo" style="max-width:180px;max-height:130px;object-fit:cover;border-radius:8px"></div>` : "";
     const locationLink = record.location ? `<div style="margin-top:7px"><a href="${escapeHtml(/^https?:\/\//i.test(record.location) ? record.location : `https://www.google.com/maps?q=${encodeURIComponent(record.location)}`)}" target="_blank" rel="noopener">📍 View customer location</a></div>` : "";
@@ -634,7 +634,7 @@ async function render() {
     const paymentDetailsPanel = (tab === "customers" || tab === "projects") ? `<div data-payment-details-panel="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px"><b>Payment Details</b><div data-payment-details-content>Loading…</div></div>` : "";
     const paymentForm = (tab === "customers" || tab === "projects") && canCreate("payments") ? `<form data-payment-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:12px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Customer Payment</b><label style="display:block;margin:8px 0">Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Date<input name="date" type="date" value="${todayKey()}" required style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Payment Method<select name="method" required style="display:block;width:100%;padding:8px;box-sizing:border-box"><option value="">Select method</option><option>UPI</option><option>Bank</option><option>Cash</option><option>Cheque</option></select></label><label style="display:block;margin:8px 0">Transaction Reference (optional)<input name="reference" type="text" style="display:block;width:100%;padding:8px;box-sizing:border-box"></label><button type="submit">Save Payment</button> <button type="button" data-payment-cancel="${escapeHtml(record.id)}">Cancel</button><small data-payment-msg style="display:block;margin-top:6px"></small></form>` : "";
     const nextFollowupButton = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<button type="button" data-next-toggle="${escapeHtml(record.id)}">Add Next Follow-up Date</button>` : "";
-    const siteVisitSourceTabs = ["followups", "customers", "projects", "completedProjects", "quotations", "service", "completedService", "installations", "payments", "leads", "orders", "lost"];
+    const siteVisitSourceTabs = ["followups", "customers", "projects", "completedProjects", "quotations", "service", "installations", "payments", "leads", "orders", "lost"];
     const siteVisitButton = siteVisitSourceTabs.includes(tab) && canCreate("siteVisits") ? `<button type="button" data-site-visit-toggle="${escapeHtml(record.id)}">Site Visit</button>` : "";
     const siteVisitForm = siteVisitSourceTabs.includes(tab) && canCreate("siteVisits") ? `<form data-site-visit-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><b>Record Site Visit</b><label style="display:block;margin:8px 0">Visit Date<input type="date" name="visitDate" required value="${todayKey()}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin:8px 0">Visit Purpose<select name="purpose" required style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"><option value="">Select purpose</option><option>New Enquiry</option><option>Measurement</option><option>Demo</option><option>Quotation Discussion</option><option>Installation Inspection</option><option>Service Inspection</option><option>Other</option></select></label><label style="display:block;margin:8px 0">Remarks (Optional)<textarea name="remarks" placeholder="Enter site visit remarks (optional)" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea><small>Remarks are optional.</small></label><button type="submit">Save Site Visit</button> <button type="button" data-site-visit-cancel="${escapeHtml(record.id)}">Cancel</button><small data-site-visit-msg style="display:block;margin-top:6px"></small></form>` : "";
     const nextFollowupForm = (["followups", "quotations", "service", "installations", "orders", "customers", "projects", "leads"].includes(tab)) && canUpdate(tab) ? `<form data-next-form="${escapeHtml(record.id)}" hidden style="margin-top:9px;padding:10px;border:1px solid #dbe2ea;border-radius:8px;max-width:420px"><label style="display:block;margin-bottom:8px">Next follow-up date<input type="date" name="nextDate" required value="${escapeHtml(record.dueDate || record.nextFollowUpDate || "")}" style="display:block;width:100%;margin-top:4px;padding:8px;box-sizing:border-box"></label><label style="display:block;margin-bottom:8px">Remark (Optional)<textarea name="nextRemark" placeholder="Enter follow-up remark (optional)" style="display:block;width:100%;margin-top:4px;min-height:65px;box-sizing:border-box"></textarea></label><button type="submit">Save Next Follow-up</button> <button type="button" data-next-cancel="${escapeHtml(record.id)}">Cancel</button><small data-next-msg style="display:block;margin-top:6px"></small></form>` : "";
@@ -642,31 +642,31 @@ async function render() {
     const whatsappDigits = phoneDigits.length === 10 ? `91${phoneDigits}` : phoneDigits;
     const phoneLine = record.phone ? `<div style="margin-top:5px"><button type="button" data-phone-toggle="${escapeHtml(record.id)}" style="border:0;background:transparent;padding:0;color:#2563eb;text-decoration:underline;cursor:pointer;font-size:13px">📞 ${escapeHtml(record.phone)}</button><div data-phone-options="${escapeHtml(record.id)}" hidden style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><a href="tel:${escapeHtml(phoneDigits)}" style="display:inline-block;padding:6px 11px;background:#e8f1ff;border-radius:6px;text-decoration:none;color:#174ea6">📞 Call</a><a href="https://wa.me/${escapeHtml(whatsappDigits)}" target="_blank" rel="noopener" style="display:inline-block;padding:6px 11px;background:#e7f7ed;border-radius:6px;text-decoration:none;color:#16733a">WhatsApp</a></div></div>` : "";
     const cardAddress = record.address || record.siteAddress || record.serviceAddress || record.customerAddress || "";
-    const addressLine = cardAddress ? `<div style="margin-top:4px;color:#475569;font-size:13px">📍 ${escapeHtml(cardAddress)}</div>` : "";
+    const addressLine = tab === "completedService" ? "" : (cardAddress ? `<div style="margin-top:4px;color:#475569;font-size:13px">📍 ${escapeHtml(cardAddress)}</div>` : "");
     const fullDetails = (["siteVisits", "followups", "customers", "projects", "completedProjects", "quotations", "service", "completedService", "installations", "orders", "priceList", "leads", "lost"].includes(tab)) ? `
       <div style="margin-top:8px;display:grid;gap:5px">
-        ${phoneLine}
+        ${tab === "completedService" ? `${phoneLine}<div><b>Address:</b> ${escapeHtml(record.address || record.siteAddress || record.serviceAddress || record.customerAddress || "—")}</div><div><b>Segment:</b> ${escapeHtml(record.segment || "—")}</div><div><b>Bill Date:</b> ${escapeHtml(record.billDate || record.completedDate || record.date || "—")}</div><div><b>Bill Amount:</b> ₹${Number(record.billAmount || record.serviceAmount || record.amount || 0).toLocaleString("en-IN")}</div><div><b>Paid Amount:</b> ₹${Number(record.totalPaid != null ? record.totalPaid : Math.max(0, Number(record.billAmount || record.serviceAmount || record.amount || 0) - Number(record.billPendingAmount != null ? record.billPendingAmount : (record.balanceAmount || 0)))).toLocaleString("en-IN")}</div><div><b>Balance Amount:</b> ₹${Number(record.billPendingAmount != null ? record.billPendingAmount : (record.balanceAmount || 0)).toLocaleString("en-IN")}</div>` : phoneLine}
         ${(tab === "projects" || tab === "completedProjects") ? `<div><b>Customer Name:</b> ${escapeHtml(record.customerName || "—")}</div><div><b>Project Name:</b> ${escapeHtml(record.name || record.projectName || "—")}</div><div><b>Category:</b> ${escapeHtml(record.service || record.quotationType || record.category || "—")}</div><div><b>Project Status:</b> ${escapeHtml(record.status || "—")}</div><div><b>Project Value:</b> ₹${Number(record.value || 0).toLocaleString("en-IN")}</div>` : ""}
         ${tab !== "siteVisits" && record.siteVisitPurpose ? `<div><b>Site Visit Purpose:</b> ${escapeHtml(record.siteVisitPurpose)}${record.lastSiteVisitDate ? ` · ${escapeHtml(record.lastSiteVisitDate)}` : ""}</div>` : ""}
         ${tab !== "siteVisits" && record.siteVisitStatus ? `<div><b>Site Visit Status:</b> ${escapeHtml(record.siteVisitStatus)}${record.lastSiteVisitDate ? ` · ${escapeHtml(record.lastSiteVisitDate)}` : ""}</div>` : ""}
         ${tab === "siteVisits" ? `<div><b>Visit Date:</b> ${escapeHtml(record.visitDate || "—")}</div><div><b>Visit Time:</b> ${escapeHtml(record.visitTime || "—")}</div><div><b>Purpose:</b> ${escapeHtml(record.purpose || "—")}</div><div><b>Site Visit Status:</b> ${escapeHtml(record.visitStatus || record.status || "Planned")}</div>${record.remarks ? `<div><b>Remarks:</b> ${escapeHtml(record.remarks)}</div>` : ""}` : ""}
         ${record.email ? `<div><b>Email:</b> ${escapeHtml(record.email)}</div>` : ""}
-        ${record.service || record.interestedService ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
+        ${tab !== "completedService" && (record.service || record.interestedService) ? `<div><b>Interested Service:</b> ${escapeHtml(record.service || record.interestedService)}</div>` : ""}
         ${record.enquiryDate ? `<div><b>Enquiry Date:</b> ${escapeHtml(record.enquiryDate)}</div>` : ""}
-        ${record.address || record.siteAddress || record.serviceAddress ? `<div><b>Address:</b> ${escapeHtml(record.address || record.siteAddress || record.serviceAddress)}</div>` : ""}
-        ${record.segment ? `<div><b>Segment:</b> ${escapeHtml(record.segment)}</div>` : ""}
-        ${record.amount != null ? `<div><b>Amount:</b> ₹${Number(record.amount || 0).toLocaleString("en-IN")}</div>` : ""}
+        ${tab !== "completedService" && (record.address || record.siteAddress || record.serviceAddress) ? `<div><b>Address:</b> ${escapeHtml(record.address || record.siteAddress || record.serviceAddress)}</div>` : ""}
+        ${tab !== "completedService" && record.segment ? `<div><b>Segment:</b> ${escapeHtml(record.segment)}</div>` : ""}
+        ${tab !== "completedService" && record.amount != null ? `<div><b>Amount:</b> ₹${Number(record.amount || 0).toLocaleString("en-IN")}</div>` : ""}
         ${tab === "completedService" ? `<div><b>Status:</b> ${escapeHtml(record.billStatus || (Number(record.billPendingAmount || 0) > 0 ? "Bill Pending" : "Bill"))}</div>${record.billAmount != null ? `<div><b>Bill Amount:</b> ₹${Number(record.billAmount || 0).toLocaleString("en-IN")}</div>` : ""}${record.billPendingAmount != null ? `<div><b>Bill Pending:</b> ₹${Number(record.billPendingAmount || 0).toLocaleString("en-IN")}</div>` : ""}` : ""}
         ${record.company ? `<div><b>Company:</b> ${escapeHtml(record.company)}</div>` : ""}
         ${record.locationLink ? `<div><a href="${escapeHtml(record.locationLink)}" target="_blank" rel="noopener">📍 Company Location</a></div>` : ""}
-        ${record.dueDate || record.nextFollowUpDate ? `<div><b>Next Follow-up Date:</b> ${escapeHtml(record.dueDate || record.nextFollowUpDate)}</div>` : ""}
-        ${record.reminder ? `<div><b>Reminder:</b> ${escapeHtml(record.reminder)}</div>` : ""}
-        ${record.status || record.followupStatus ? `<div><b>Follow-up Status:</b> ${escapeHtml(record.followupStatus || record.status)}</div>` : ""}
-        ${record.followupRemarks || record.notes || record.remarks ? `<div><b>Remarks:</b> ${escapeHtml(record.followupRemarks || record.notes || record.remarks)}</div>` : ""}
-        ${record.quotationType ? `<div><b>Quotation Category:</b> ${escapeHtml(record.quotationType)}</div>` : ""}
-        ${record.quotationNo ? `<div><b>Quotation No:</b> ${escapeHtml(record.quotationNo)}</div>` : ""}
-        ${(record.quotationAmount != null || record.amount != null) ? `<div><b>Quotation Amount:</b> ₹${Number(record.quotationAmount != null ? record.quotationAmount : record.amount || 0).toLocaleString("en-IN")}</div>` : ""}
-        ${record.quotationDate || record.date ? `<div><b>Quotation Date:</b> ${escapeHtml(record.quotationDate || record.date)}</div>` : ""}
+        ${tab !== "completedService" && (record.dueDate || record.nextFollowUpDate) ? `<div><b>Next Follow-up Date:</b> ${escapeHtml(record.dueDate || record.nextFollowUpDate)}</div>` : ""}
+        ${tab !== "completedService" && record.reminder ? `<div><b>Reminder:</b> ${escapeHtml(record.reminder)}</div>` : ""}
+        ${tab !== "completedService" && (record.status || record.followupStatus) ? `<div><b>Follow-up Status:</b> ${escapeHtml(record.followupStatus || record.status)}</div>` : ""}
+        ${tab !== "completedService" && (record.followupRemarks || record.notes || record.remarks) ? `<div><b>Remarks:</b> ${escapeHtml(record.followupRemarks || record.notes || record.remarks)}</div>` : ""}
+        ${tab !== "completedService" && record.quotationType ? `<div><b>Quotation Category:</b> ${escapeHtml(record.quotationType)}</div>` : ""}
+        ${tab !== "completedService" && record.quotationNo ? `<div><b>Quotation No:</b> ${escapeHtml(record.quotationNo)}</div>` : ""}
+        ${tab !== "completedService" && (record.quotationAmount != null || record.amount != null) ? `<div><b>Quotation Amount:</b> ₹${Number(record.quotationAmount != null ? record.quotationAmount : record.amount || 0).toLocaleString("en-IN")}</div>` : ""}
+        ${tab !== "completedService" && (record.quotationDate || record.date) ? `<div><b>Quotation Date:</b> ${escapeHtml(record.quotationDate || record.date)}</div>` : ""}
         ${tab === "quotations" && (record.quotationStatus || record.status) ? `<div><b>Quotation Status:</b> ${escapeHtml(record.quotationStatus || record.status)}</div>` : ""}
         ${record.quotationPdfLink ? `<div><a href="${escapeHtml(record.quotationPdfLink)}" target="_blank" rel="noopener">📄 View Quotation PDF</a></div>` : ""}
         ${tab === "quotations" ? `<div><b>Quotation Categories:</b> ${escapeHtml((Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => item.category).join(", ") : (record.quotationType || "Not selected")))}</div>${Array.isArray(record.quotationItems) && record.quotationItems.length ? record.quotationItems.map(item => `<div>${escapeHtml(item.category)}: ₹${Number(item.amount || 0).toLocaleString("en-IN")}</div>`).join("") : ""}` : ""}
@@ -1103,6 +1103,7 @@ async function render() {
         };
         if (tab === "service") {
           updateData.billStatus = billStatus;
+          updateData.billDate = todayKey();
           updateData.billAmount = billStatus === "Bill" ? serviceAmount : Number(record.billAmount || record.serviceAmount || 0);
           updateData.serviceAmount = updateData.billAmount;
           updateData.amount = updateData.billAmount;
@@ -2316,14 +2317,8 @@ async function load() {
       try {
         const serviceBalance = await getServiceOnlyBalance();
         el("serviceBalanceAmount").textContent = "₹" + serviceBalance.toLocaleString("en-IN");
-        if (el("servicePaymentDetailsBalance")) {
-          el("servicePaymentDetailsBalance").textContent = "₹" + serviceBalance.toLocaleString("en-IN");
-        }
       } catch (e) {
         el("serviceBalanceAmount").textContent = "–";
-        if (el("servicePaymentDetailsBalance")) {
-          el("servicePaymentDetailsBalance").textContent = "–";
-        }
       }
     }
     if (el("outstanding")) {
@@ -2661,7 +2656,7 @@ document.querySelectorAll(".stat-card[data-open-tab]").forEach(card => {
   card.setAttribute("role", "button");
   card.setAttribute("tabindex", "0");
   const openCard = () => {
-    servicePaymentsOnly = card.id === "servicePaymentDetailsCard";
+    servicePaymentsOnly = false;
     serviceMonthlyCollectionOnly = card.id === "serviceTotalCollectionCard";
     closeDashboardHistories();
     openModule(card.dataset.openTab, card.dataset.recentOnly === "true");
