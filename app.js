@@ -656,7 +656,7 @@ async function render() {
         ${tab !== "completedService" && (record.address || record.siteAddress || record.serviceAddress) ? `<div><b>Address:</b> ${escapeHtml(record.address || record.siteAddress || record.serviceAddress)}</div>` : ""}
         ${tab !== "completedService" && record.segment ? `<div><b>Segment:</b> ${escapeHtml(record.segment)}</div>` : ""}
         ${tab !== "completedService" && record.amount != null ? `<div><b>Amount:</b> ₹${Number(record.amount || 0).toLocaleString("en-IN")}</div>` : ""}
-        ${tab === "completedService" ? `<div><b>Status:</b> ${escapeHtml(record.billStatus || (Number(record.billPendingAmount || 0) > 0 ? "Bill Pending" : "Bill"))}</div>${record.billAmount != null ? `<div><b>Bill Amount:</b> ₹${Number(record.billAmount || 0).toLocaleString("en-IN")}</div>` : ""}${record.billPendingAmount != null ? `<div><b>Bill Pending:</b> ₹${Number(record.billPendingAmount || 0).toLocaleString("en-IN")}</div>` : ""}` : ""}
+
         ${record.company ? `<div><b>Company:</b> ${escapeHtml(record.company)}</div>` : ""}
         ${record.locationLink ? `<div><a href="${escapeHtml(record.locationLink)}" target="_blank" rel="noopener">📍 Company Location</a></div>` : ""}
         ${tab !== "completedService" && (record.dueDate || record.nextFollowUpDate) ? `<div><b>Next Follow-up Date:</b> ${escapeHtml(record.dueDate || record.nextFollowUpDate)}</div>` : ""}
