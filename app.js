@@ -711,25 +711,25 @@ async function render() {
           (service.balanceAmount != null ? Number(service.balanceAmount) : bill - paid));
         return { service, bill, paid, balance, matchedPayments };
       }).filter(item => item.bill > 0 || item.matchedPayments.length > 0);
-      const collectedServiceRows = servicePaymentRows.filter(item => item.matchedPayments.length > 0);
-      const serviceDetailsHtml = '<h3>Service Payment Details</h3>' + (collectedServiceRows.length ? collectedServiceRows.map((item, index) =>
+      const pendingServiceRows = servicePaymentRows.filter(item => item.balance > 0);
+      const serviceDetailsHtml = '<h3>Service Balance Payment Details</h3>' + (pendingServiceRows.length ? pendingServiceRows.map((item, index) =>
         `<div class="record" style="display:block;border-bottom:1px solid #e5e7eb;padding:10px 0">
-          <button type="button" data-service-payment-toggle="service-collected-${index}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;border:0;background:transparent;padding:6px 0;text-align:left;cursor:pointer;color:inherit">
+          <button type="button" data-service-payment-toggle="service-balance-${index}" style="display:flex;width:100%;justify-content:space-between;align-items:center;gap:12px;border:0;background:transparent;padding:6px 0;text-align:left;cursor:pointer;color:inherit">
             <b>${escapeHtml(item.service.customerName || item.service.name || "Unknown customer")}</b>
-            <b>Collected: ₹${item.paid.toLocaleString("en-IN")}</b>
+            <b>Balance: ₹${item.balance.toLocaleString("en-IN")}</b>
           </button>
-          <div data-service-payment-details="service-collected-${index}" hidden style="padding:10px;margin-top:6px;border-left:3px solid #d6b85a;background:#f8fafc;border-radius:6px">
+          <div data-service-payment-details="service-balance-${index}" hidden style="padding:10px;margin-top:6px;border-left:3px solid #d6b85a;background:#f8fafc;border-radius:6px">
             <div style="font-size:13px;margin-bottom:8px">Bill Amount: ₹${item.bill.toLocaleString("en-IN")} · Paid: ₹${item.paid.toLocaleString("en-IN")} · Balance: ₹${item.balance.toLocaleString("en-IN")}</div>
-            ${item.matchedPayments.map(payment =>
+            ${item.matchedPayments.length ? item.matchedPayments.map(payment =>
               `<div style="display:flex;flex-wrap:wrap;gap:12px;padding:7px 0;border-top:1px solid #e5e7eb;margin-top:7px;font-size:13px">
                 <span>Amount: ₹${Number(payment.amount || 0).toLocaleString("en-IN")}</span>
                 <span>Date: ${escapeHtml(payment.date || "—")}</span>
                 <span>Method: ${escapeHtml(payment.method || "—")}</span>
                 <span>Collected By: ${escapeHtml(payment.collectedBy || "—")}</span>
                 ${payment.reference ? `<span>Reference: ${escapeHtml(payment.reference)}</span>` : ""}
-              </div>`).join("")}
+              </div>`).join("") : '<p style="font-size:13px;margin:6px 0 0">No payment collected yet.</p>'}
           </div>
-        </div>`).join("") : '<p>No service payments collected yet.</p>');
+        </div>`).join("") : '<p>No pending service balances.</p>');
       if (serviceMonthlyCollectionOnly) {
         const monthly = new Map();
         payments.filter(payment => payment.sourceType === "service" && payment.sourceRecordId)
